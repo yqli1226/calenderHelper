@@ -1,4 +1,4 @@
-package com.arclearn.calendarhelper.tool.feishu;
+package com.arclearn.calendarhelper.tools.feishu;
 
 import com.lark.oapi.service.calendar.CalendarService;
 import org.junit.jupiter.api.Test;

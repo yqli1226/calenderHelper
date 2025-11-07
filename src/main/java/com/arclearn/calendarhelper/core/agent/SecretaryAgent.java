@@ -1,6 +1,6 @@
-package com.arclearn.calendarhelper.agent;
+package com.arclearn.calendarhelper.core.agent;
 
-import com.arclearn.calendarhelper.tool.feishu.FeishuCalendarTool;
+import com.arclearn.calendarhelper.tools.feishu.FeishuCalendarTool;
 import lombok.RequiredArgsConstructor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.model.ChatResponse;

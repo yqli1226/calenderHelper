@@ -1,7 +1,7 @@
-package com.arclearn.calendarhelper.tool.feishu;
+package com.arclearn.calendarhelper.tools.feishu;
 
 import com.alibaba.fastjson.JSONObject;
-import com.arclearn.calendarhelper.service.UserTokenService;
+import com.arclearn.calendarhelper.web.service.UserTokenService;
 import com.lark.oapi.core.request.RequestOptions;
 import com.lark.oapi.service.calendar.CalendarService;
 import com.lark.oapi.service.calendar.v4.model.Calendar;
@@ -95,17 +95,12 @@ public class FeishuCalendarTool{
         }
 
         // 5. 处理日历列表为空的情况
-        Calendar[] calendars = resp.getData().getItems(); // v4版本用getItems()获取列表
+        Calendar[] calendars = resp.getData().getCalendarList(); // v4版本用getItems()获取列表
         if (calendars == null || calendars.length == 0) {
             throw new Exception("用户暂无日历，请先在飞书客户端创建至少一个日历");
         }
 
         // 6. 优先选择“主日历”（isPrimary=true），无则取第一个
-        for (Calendar calendar : calendars) {
-            if (calendar.getIsPrimary() != null && calendar.getIsPrimary()) {
-                return calendar.getCalendarId();
-            }
-        }
         return calendars[0].getCalendarId();
 
 
