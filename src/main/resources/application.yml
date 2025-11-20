@@ -15,3 +15,18 @@ spring:
     auth-url: "https://accounts.feishu.cn/open-apis/authen/v1/authorize" # 免登录授权页
     token-url: "https://open.feishu.cn/open-apis/authen/v2/oauth/token" # 兑换 Token 接口
     user-info-url: "https://open.feishu.cn/open-apis/authen/v1/user_info" # 获取用户信息接口
+    scope: |-
+      calendar:calendar
+      calendar:calendar.acl:create
+      calendar:calendar.acl:delete
+      calendar:calendar.acl:read
+      calendar:calendar.free_busy:read
+      calendar:calendar:create
+      calendar:calendar:delete
+      calendar:calendar:read
+      calendar:calendar:readonly
+      calendar:calendar:subscribe
+      calendar:calendar:update
+      contact:user.employee_id:readonly
+      contact:user.id:readonly
+      offline_access

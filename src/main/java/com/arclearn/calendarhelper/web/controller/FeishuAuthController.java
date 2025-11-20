@@ -36,7 +36,8 @@ public class FeishuAuthController {
     private String feishuRedirectUri;
     @Value("${spring.feishu.auth-url}")
     private String feishuAuthUrl; // 免登页面
-
+    @Value("${spring.feishu.scope}")
+    private String scope;
     /**
      * 1. 引导用户跳转到飞书免登录授权页（内部应用自动授权，无需用户确认）
      */
@@ -44,10 +45,11 @@ public class FeishuAuthController {
     public void autoAuth(HttpServletResponse response) throws IOException {
         // 构建飞书授权链接（拼接必要参数）
         String authUrl = String.format(
-                "%s?client_id=%s&response_type=code&redirect_uri=%s&scope=calendar:calendar calendar:calendar:create",
+                "%s?client_id=%s&response_type=code&redirect_uri=%s&scope=%s",
                 feishuAuthUrl,
                 feishuClientId,
-                URLEncoder.encode(feishuRedirectUri, StandardCharsets.UTF_8)
+                URLEncoder.encode(feishuRedirectUri, StandardCharsets.UTF_8),
+                scope
         );
         // 重定向到飞书授权页
         response.sendRedirect(authUrl);
