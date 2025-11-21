@@ -104,7 +104,7 @@ public class UserTokenService {
      * 5. 将新的令牌对保存回 Redis
      * @param userId 飞书用户OpenId
      * @return String
-     * @throws Exception 异常
+     * @throws Exception 用户登录状态过期异常
      */
     public String getValidAccessToken(String userId) throws Exception {
         String accessTokenKey = buildRedisKey(RedisPrefixEnum.FEISHU_USER_TOKEN.getPrefix(), userId);
