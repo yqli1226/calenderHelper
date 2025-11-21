@@ -2,6 +2,7 @@ package com.arclearn.calendarhelper.web.service;
 
 import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
+import com.arclearn.calendarhelper.common.enmu.RedisPrefixEnum;
 import lombok.Data;
 import org.apache.http.HttpEntity;
 import org.apache.http.client.methods.CloseableHttpResponse;
@@ -17,6 +18,7 @@ import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.concurrent.TimeUnit;
 
 // 自定义的token管理服务示例
 @Service
@@ -41,15 +43,19 @@ public class UserTokenService {
      * @param accessToken 访问令牌，用于API认证
      * @param refreshToken 刷新令牌，用于获取新的访问令牌
      */
-    public void saveInitialToken(String userId, String accessToken, String refreshToken)  {
+    public void saveInitialToken(String userId, String accessToken, String refreshToken, long expireTime) {
+
+        String accessTokenKey = buildRedisKey(RedisPrefixEnum.FEISHU_USER_TOKEN.getPrefix(), userId);
+        String refreshTokenKey = buildRedisKey(RedisPrefixEnum.FEISHU_REFRESH_TOKEN.getPrefix(), userId);
         // 创建TokenInfo对象并设置访问令牌和刷新令牌
         TokenInfo tokenInfo = new TokenInfo();
         tokenInfo.setAccessToken(accessToken);
         tokenInfo.setRefreshToken(refreshToken);
-        // 设置令牌过期时间为当前时间+2小时
-        tokenInfo.setExpireTime(System.currentTimeMillis() + 2 * 3600 * 1000); // 2小时后过期
+        tokenInfo.setExpireTime(expireTime);
         // 将TokenInfo对象序列化为JSON字符串并存储到Redis中，键为"feishu_token:" + userId
-        redisTemplate.opsForValue().set(buildRedisKey(userId), JSON.toJSONString(tokenInfo));
+        redisTemplate.opsForValue().set(accessTokenKey, JSON.toJSONString(tokenInfo), expireTime, TimeUnit.SECONDS);
+        long refreshExpireTime = expireTime + 30 * 24 * 3600; // 刷新令牌过期时间为访问令牌过期时间+30天
+        redisTemplate.opsForValue().set(refreshTokenKey, refreshToken, refreshExpireTime, TimeUnit.SECONDS);
     }
 
 
@@ -91,7 +97,7 @@ public class UserTokenService {
     // 获取用户的有效access_token（自动刷新过期token）
     public String getValidAccessToken(String userId) throws Exception {
         // 从Redis获取保存的token（key为userId，value为包含access_token和refresh_token的JSON）
-        String tokenJson = redisTemplate.opsForValue().get(buildRedisKey(userId));
+        String tokenJson = redisTemplate.opsForValue().get(buildRedisKey(RedisPrefixEnum.FEISHU_USER_TOKEN.getPrefix(), userId));
         if (tokenJson == null) {
             throw new Exception("用户未授权，请先进行飞书授权");
         }
@@ -153,10 +159,11 @@ public class UserTokenService {
     }
 
     /**
-     * 构建 Redis Key（格式：feishu_token:open_id）
+     * 构建 Redis token Key（格式：feishu_token:open_id）
+     * refreshToken key : feishu_refresh_token:open_id
      */
-    private String buildRedisKey(String userId) {
-        return "feishu_token:" + userId;
+    private String buildRedisKey(String prefix,String userId) {
+        return prefix + userId;
     }
 
     // 内部类：保存飞书token信息

@@ -6,10 +6,7 @@ import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
 import java.net.URLEncoder;
@@ -70,7 +67,7 @@ public class FeishuAuthController {
         String userId = userTokenService.getUserOpenId(feishuTokenInfo.getAccessToken());
 
         // 步骤3：存储飞书 Token 到 Redis
-        userTokenService.saveInitialToken(userId, feishuTokenInfo.getAccessToken(), feishuTokenInfo.getRefreshToken());
+        userTokenService.saveInitialToken(userId, feishuTokenInfo.getAccessToken(), feishuTokenInfo.getRefreshToken(), feishuTokenInfo.getExpireTime());
 
         // 步骤4：生成自研系统 JWT（供前端后续访问使用）
         String accessToken = jwtUtil.generateAccessToken(userId);

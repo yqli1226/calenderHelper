@@ -53,17 +53,30 @@ public class LarkWsComponent {
     public void startWsClient() {
         // 启动独立线程，避免阻塞Spring启动
         new Thread(() -> {
-            try {
-                // 初始化客户端
-                larkWsClient = new Client.Builder(appId, appSecret)
-                        .eventHandler(EVENT_HANDLER)
-                        .build();
+            while(true){
+                try {
+                    // 初始化客户端
+                    larkWsClient = new Client.Builder(appId, appSecret)
+                            .eventHandler(EVENT_HANDLER)
+                            .build();
 
-                System.out.println("飞书长连接（Spring Boot）启动中...");
-                larkWsClient.start(); // 阻塞线程，保持长连接
-            } catch (Exception e) {
-                System.err.println("飞书长连接启动失败：" + e.getMessage());
-                e.printStackTrace();
+                    System.out.println("飞书长连接（Spring Boot）启动中...");
+                    larkWsClient.start(); // 阻塞线程，保持长连接
+                } catch (Throwable t) {
+                    System.err.println("飞书长连接启动失败：" + t.getMessage());
+                    t.printStackTrace();;
+
+                    // 发生严重错误后，等待一段时间再重试，避免无限快速重试导致CPU占用过高
+                    try {
+                        // 等待5秒后重试
+                        Thread.sleep(5000);
+                    } catch (InterruptedException ie) {
+                        // 如果等待被中断，打印信息并退出循环
+                        System.err.println("飞书长连接重试等待被中断，线程将退出。");
+                        Thread.currentThread().interrupt(); // 恢复中断状态
+                        break;
+                    }
+                }
             }
         }, "lark-ws-thread").start();
     }
