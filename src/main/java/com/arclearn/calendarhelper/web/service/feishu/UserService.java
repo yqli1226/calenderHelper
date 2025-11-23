@@ -1,4 +1,4 @@
-package com.arclearn.calendarhelper.web.controller.feishu;
+package com.arclearn.calendarhelper.web.service.feishu;
 
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.lang.UUID;
@@ -29,15 +29,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 
 @Service
-@RequestMapping("/user")
 @Tag(name = "用户接口", description = "获取用户信息")
-public class UserController {
+public class UserService {
 
     @Resource
     private FeishuWebConfig feishuWebConfig;
 
 //    http://localhost:8080/user/getTenantAccessToken?appId=cli_a8654a6ab138500e&appSecret=RUdihiVhtXa9BM3gHiIrwNi6Vyi56PJn
-    @GetMapping ("/getTenantAccessToken")
     @Operation(summary = "获取tenant_access_token", description = "通过应用唯一标识，应用秘钥获取TenantAccessToken")
     public String getTenantAccessToken(@Parameter(description = "应用唯一标识", example = "cli_slkdjalasdkjasd") @RequestParam String appId,
                                           @Parameter(description = "应用秘钥", example = "dskLLdkasdjlasdKK") @RequestParam String appSecret){
@@ -45,7 +43,6 @@ public class UserController {
         String resp = HttpUtil.post("https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal", jsonObject);
         return resp;
     }
-    @GetMapping ("/getUserAccessToken")
     @Operation(summary = "获取user_access_token", description = "通过手机号或邮箱获取用户ID")
     public String getUserAccessToken(@Parameter(description = "应用唯一标识", example = "cli_slkdjalasdkjasd") @RequestParam String appId,
                                           @Parameter(description = "应用秘钥", example = "dskLLdkasdjlasdKK") @RequestParam String appSecret){
@@ -59,7 +56,6 @@ public class UserController {
     }
 
 //    http://localhost:8080/user/getUserIdByPhoneOrEmail?userIdType=open_id&mobiles=15629820477&includeResigned=true
-    @GetMapping ("/getUserIdByPhoneOrEmail")
     @Operation(summary = "通过手机号或邮箱获取用户ID", description = "通过手机号或邮箱获取用户ID")
     public String getUserIdByPhoneOrEmail(@Parameter(description = "用户 ID 类型:open_id：标识一个用户在某个应用中的身份。同一个用户在不同应用中的 Open ID 不同。了解更多：如何获取 Open ID\n" +
             "union_id：标识一个用户在某个应用开发商下的身份。同一用户在同一开发商下的应用中的 Union ID 是相同的，在不同开发商下的应用中的 Union ID 是不同的。通过 Union ID，应用开发商可以把同个用户在多个应用中的身份关联起来。了解更多：如何获取 Union ID？\n" +
@@ -98,7 +94,6 @@ public class UserController {
         }
 
     }
-    @PostMapping("/CreateMessageReq")
     @Operation(summary = "创建消息接口", description = "创建消息")
     public String createdCalender(@Parameter(description = "用户 ID 类型:open_id：标识一个用户在某个应用中的身份。同一个用户在不同应用中的 Open ID 不同。了解更多：如何获取 Open ID\n" +
             "union_id：标识一个用户在某个应用开发商下的身份。同一用户在同一开发商下的应用中的 Union ID 是相同的，在不同开发商下的应用中的 Union ID 是不同的。通过 Union ID，应用开发商可以把同个用户在多个应用中的身份关联起来。了解更多：如何获取 Union ID？\n" +
