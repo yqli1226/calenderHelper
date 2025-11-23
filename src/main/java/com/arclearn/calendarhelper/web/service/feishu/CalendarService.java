@@ -1,4 +1,4 @@
-package com.arclearn.calendarhelper.web.controller.feishu;
+package com.arclearn.calendarhelper.web.service.feishu;
 
 import com.arclearn.calendarhelper.common.config.FeishuWebConfig;
 import com.arclearn.calendarhelper.web.entity.feishu.CreatedCalenderReq;
@@ -18,7 +18,7 @@ import java.nio.charset.StandardCharsets;
 
 @Service
 @Tag(name = "日历", description = "日历增删改查接口")
-public class CalendarController {
+public class CalendarService {
     // 构建client
     @Resource
     private FeishuWebConfig feishuWebConfig;
