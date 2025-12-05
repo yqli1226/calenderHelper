@@ -55,7 +55,7 @@ public class MilvusService {
                     .uri(milvusProperties.getHost())
                     .build();
             client = new MilvusClientV2(connectConfig);
-            log.info("Milvus客户端初始化成功，地址：{}", milvusProperties.getHost());
+            log.info("Milvus客户端初始化成功");
         } catch (Throwable e) {
             log.error("Milvus客户端初始化失败", e);
             throw new RuntimeException("Milvus客户端初始化失败", e);
@@ -263,7 +263,6 @@ public class MilvusService {
             int topK,
             List<String> outputFields,
             List<String> partitionNames) {
-        List<float[]> batchVector = Collections.singletonList(queryVector);
         Assert.notNull(partitionNames, "分区检索失败：分区名列表不能为空");
         Assert.isTrue(!partitionNames.isEmpty(), "分区检索失败：至少指定一个分区");
 
@@ -552,7 +551,7 @@ public class MilvusService {
     }
 
     /**
-     * 按实体ID批量查询数据（精准查询，适合已知ID的场景）
+     * 按实体ID批量查询数据
      *
      * @param collectionName 集合名称
      * @param ids            要查询的实体ID列表
@@ -590,7 +589,7 @@ public class MilvusService {
 
 
     /**
-     * 迭代式向量搜索（核心方法：接收业务方组装的 SearchIteratorReq，封装通用迭代逻辑）
+     * 迭代式向量搜索
      *
      * @param searchIteratorReq 业务方自主组装的迭代检索请求（包含集合名、向量、批次大小等所有参数）
      */
@@ -613,7 +612,7 @@ public class MilvusService {
     }
 
     /**
-     * 文本向量化（封装Embedding模型调用，对外暴露）
+     * 文本向量化
      *
      * @param text 待向量化文本
      * @return 向量数组
