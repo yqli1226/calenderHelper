@@ -1,4 +1,4 @@
-package com.arclearn.calendarhelper.core.common.vo;
+package com.arclearn.calendarhelper.core.domain.common.vo;
 
 import java.time.Duration;
 import java.time.LocalTime;

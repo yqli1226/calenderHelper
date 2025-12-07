@@ -1,6 +1,6 @@
 package com.arclearn.calendarhelper.core.domain.user.vo.userPreference;
 
-import com.arclearn.calendarhelper.core.common.vo.TimeRange;
+import com.arclearn.calendarhelper.core.domain.common.vo.TimeRange;
 import lombok.Getter;
 
 import java.time.*;
