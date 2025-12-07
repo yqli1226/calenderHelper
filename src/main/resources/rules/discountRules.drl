@@ -1,0 +1,35 @@
+package rules
+
+import com.arclearn.calendarhelper.web.entity.feishu.Customer
+
+rule "VIP Discount over 1000"
+when
+    $c: Customer(vip == true, totalAmount >= 1000)
+then
+    $c.setFinalAmount($c.getTotalAmount() * 0.8);
+    System.out.println($c.getName() + " 是 VIP，消费 " + $c.getTotalAmount() + "，享受 8 折，最终金额：" + $c.getFinalAmount());
+end
+
+rule "VIP Discount over 300"
+when
+    $c: Customer(vip == true, totalAmount >= 300, totalAmount < 1000)
+then
+    $c.setFinalAmount($c.getTotalAmount() * 0.9);
+    System.out.println($c.getName() + " 是 VIP，消费 " + $c.getTotalAmount() + "，享受 9 折，最终金额：" + $c.getFinalAmount());
+end
+
+rule "Normal Customer Discount over 500"
+when
+    $c: Customer(vip == false, totalAmount >= 500)
+then
+    $c.setFinalAmount($c.getTotalAmount() * 0.95);
+    System.out.println($c.getName() + " 是普通客户，消费 " + $c.getTotalAmount() + "，享受 95 折，最终金额：" + $c.getFinalAmount());
+end
+
+rule "No Discount"
+when
+    $c: Customer(finalAmount == 0.0) // 注意：double 默认是 0.0
+then
+    $c.setFinalAmount($c.getTotalAmount());
+    System.out.println($c.getName() + " 无折扣，最终金额：" + $c.getFinalAmount());
+end
