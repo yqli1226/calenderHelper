@@ -11,7 +11,7 @@ import java.util.Map;
 public class MilvusSearchParam {
     // 必传参数
     private String collectionName; // 集合名
-    private List<float[]> queryVectors; // 检索向量列表
+    private List<String> queryVectors; // 检索向量列表
     private int topK; // TopK数量
 
     // 可选参数（默认null）

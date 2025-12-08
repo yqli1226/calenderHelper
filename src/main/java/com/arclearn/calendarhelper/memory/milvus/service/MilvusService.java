@@ -177,6 +177,7 @@ public class MilvusService {
                     .collectionName(collectionName)
                     .data(jsonDataList)
                     .build();
+
             InsertResp resp = client.insert(insertReq);
             log.info("向集合{}批量插入数据成功，共插入{}条，ID列表：{}",
                     collectionName, jsonDataList.size(), resp.getInsertCnt());
@@ -188,22 +189,22 @@ public class MilvusService {
     }
 
     /**
-     * 单向量基础检索 todo 文本转向量化在这一层做
+     * 单向量基础检索
      *
      * @param collectionName 集合名
-     * @param queryVector    检索向量（float[]）
+     * @param queryText      检索向量（float[]）
      * @param topK           返回TopK数量
      * @param outputFields   输出字段（可为null，默认返回*）
      * @return 检索结果
      */
     public List<List<SearchResp.SearchResult>> searchBySingleVector(
             String collectionName,
-            float[] queryVector,
+            String queryText,
             int topK,
             List<String> outputFields) {
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(Collections.singletonList(queryVector))
+                .queryVectors(Collections.singletonList(queryText))
                 .topK(topK)
                 .outputFields(outputFields)
                 .build();
@@ -214,19 +215,19 @@ public class MilvusService {
      * 多向量基础检索
      *
      * @param collectionName 集合名
-     * @param queryVectors   检索向量（float[]）
+     * @param queryText      检索向量（float[]）
      * @param topK           返回TopK数量
      * @param outputFields   输出字段（可为null，默认返回*）
      * @return 检索结果
      */
     public List<List<SearchResp.SearchResult>> searchByBatchVector(
             String collectionName,
-            List<float[]> queryVectors,
+            String queryText,
             int topK,
             List<String> outputFields) {
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(queryVectors)
+                .queryVectors(Collections.singletonList(queryText))
                 .topK(topK)
                 .outputFields(outputFields)
                 .build();
@@ -237,7 +238,7 @@ public class MilvusService {
      * 单向量分区检索
      *
      * @param collectionName 集合名
-     * @param queryVector    检索向量（float[]）
+     * @param queryText      检索向量（float[]）
      * @param topK           返回TopK数量
      * @param outputFields   输出字段（可为null，默认返回*）
      * @param partitionNames 目标分区名列表（不可为null/空）
@@ -245,7 +246,7 @@ public class MilvusService {
      */
     public List<List<SearchResp.SearchResult>> searchBySingleVectorWithPartition(
             String collectionName,
-            float[] queryVector,
+            String queryText,
             int topK,
             List<String> outputFields,
             List<String> partitionNames) {
@@ -254,7 +255,7 @@ public class MilvusService {
 
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(Collections.singletonList(queryVector))
+                .queryVectors(Collections.singletonList(queryText))
                 .topK(topK)
                 .outputFields(outputFields)
                 .partitionNames(partitionNames) // 仅设置分区参数
@@ -266,7 +267,7 @@ public class MilvusService {
      * 多向量多分区检索
      *
      * @param collectionName 集合名
-     * @param queryVectors   检索向量列表（float[]）
+     * @param queryTexts     检索向量列表（float[]）
      * @param topK           每个向量返回TopK数量
      * @param outputFields   输出字段（可为null，默认返回*）
      * @param partitionNames 目标分区名列表（不可为null/空）
@@ -274,7 +275,7 @@ public class MilvusService {
      */
     public List<List<SearchResp.SearchResult>> searchByBatchVectorWithPartition(
             String collectionName,
-            List<float[]> queryVectors,
+            List<String> queryTexts,
             int topK,
             List<String> outputFields,
             List<String> partitionNames) {
@@ -283,7 +284,7 @@ public class MilvusService {
 
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(queryVectors)
+                .queryVectors(queryTexts)
                 .topK(topK)
                 .outputFields(outputFields)
                 .partitionNames(partitionNames)
@@ -295,15 +296,15 @@ public class MilvusService {
      * 单向量过滤检索
      *
      * @param collectionName
-     * @param queryVector
+     * @param queryText
      * @param topK
      * @param outputFields
-     * @param filter todo filter构造器
+     * @param filter         todo filter构造器
      * @return
      */
     public List<List<SearchResp.SearchResult>> searchBySingleVectorWithFilter(
             String collectionName,
-            float[] queryVector,
+            String queryText,
             int topK,
             List<String> outputFields,
             String filter) {
@@ -311,7 +312,7 @@ public class MilvusService {
 
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(Collections.singletonList(queryVector))
+                .queryVectors(Collections.singletonList(queryText))
                 .topK(topK)
                 .outputFields(outputFields)
                 .filter(filter) // 仅设置过滤参数
@@ -323,7 +324,7 @@ public class MilvusService {
      * 多向量过滤检索
      *
      * @param collectionName
-     * @param queryVectors
+     * @param queryTexts
      * @param topK
      * @param outputFields
      * @param filter
@@ -331,7 +332,7 @@ public class MilvusService {
      */
     public List<List<SearchResp.SearchResult>> searchByBatchVectorWithFilter(
             String collectionName,
-            List<float[]> queryVectors,
+            List<String> queryTexts,
             int topK,
             List<String> outputFields,
             String filter) {
@@ -339,7 +340,7 @@ public class MilvusService {
 
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(queryVectors)
+                .queryVectors(queryTexts)
                 .topK(topK)
                 .outputFields(outputFields)
                 .filter(filter)
@@ -351,7 +352,7 @@ public class MilvusService {
      * 单向量范围检索
      *
      * @param collectionName
-     * @param queryVector
+     * @param queryText
      * @param topK
      * @param outputFields
      * @param rangeParams
@@ -359,7 +360,7 @@ public class MilvusService {
      */
     public List<List<SearchResp.SearchResult>> searchBySingleVectorWithRange(
             String collectionName,
-            float[] queryVector,
+            String queryText,
             int topK,
             List<String> outputFields,
             Map<String, Object> rangeParams) {
@@ -367,7 +368,7 @@ public class MilvusService {
 
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(Collections.singletonList(queryVector))
+                .queryVectors(Collections.singletonList(queryText))
                 .topK(topK)
                 .outputFields(outputFields)
                 .rangeParams(rangeParams)
@@ -379,7 +380,7 @@ public class MilvusService {
      * 多向量范围检索
      *
      * @param collectionName
-     * @param queryVectors
+     * @param queryTexts
      * @param topK
      * @param outputFields
      * @param rangeParams
@@ -387,7 +388,7 @@ public class MilvusService {
      */
     public List<List<SearchResp.SearchResult>> searchByBatchVectorWithRange(
             String collectionName,
-            List<float[]> queryVectors,
+            List<String> queryTexts,
             int topK,
             List<String> outputFields,
             Map<String, Object> rangeParams) {
@@ -395,7 +396,7 @@ public class MilvusService {
 
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(queryVectors)
+                .queryVectors(queryTexts)
                 .topK(topK)
                 .outputFields(outputFields)
                 .rangeParams(rangeParams)
@@ -417,9 +418,13 @@ public class MilvusService {
 
         // 2. 补全默认参数
         List<String> finalOutputFields = param.getOutputFields() == null ? Collections.singletonList("*") : param.getOutputFields();
-
-        // 3. 向量转换（过滤无效向量）
-        List<BaseVector> baseVectors = param.getQueryVectors().stream()
+        // 3. 向量转换
+        List<float[]> queryVectors = new ArrayList<>();
+        for (String queryVector : param.getQueryVectors()) {
+            queryVectors.add(embedText(queryVector));
+        }
+        // 3.1 空向量过滤
+        List<BaseVector> baseVectors = queryVectors.stream()
                 .filter(array -> array != null && array.length > 0)
                 .map(FloatVec::new)
                 .collect(Collectors.toList());
@@ -471,7 +476,6 @@ public class MilvusService {
             throw new RuntimeException("向量检索失败：" + e.getMessage(), e);
         }
     }
-
 
 
     /**
