@@ -1,6 +1,6 @@
 package com.arclearn.calendarhelper.memory.milvus.service;
 
-import com.arclearn.calendarhelper.common.config.MilvusProperties;
+import com.arclearn.calendarhelper.common.config.MilvusConfig;
 import com.arclearn.calendarhelper.memory.milvus.dto.MilvusSearchParam;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
@@ -41,26 +41,12 @@ import java.util.stream.Collectors;
 public class MilvusService {
 
     @Autowired
-    private MilvusProperties milvusProperties;
+    private MilvusConfig milvusConfig;
     @Autowired
     private EmbeddingModel embeddingModel;
 
     private MilvusClientV2 client;
     private final Gson gson = new Gson();
-
-    @PostConstruct
-    public void initClient() {
-        try {
-            ConnectConfig connectConfig = ConnectConfig.builder()
-                    .uri(milvusProperties.getHost())
-                    .build();
-            client = new MilvusClientV2(connectConfig);
-            log.info("Milvus客户端初始化成功");
-        } catch (Throwable e) {
-            log.error("Milvus客户端初始化失败", e);
-            throw new RuntimeException("Milvus客户端初始化失败", e);
-        }
-    }
 
     /**
      * 创建集合
@@ -86,7 +72,7 @@ public class MilvusService {
             return;
         }
 
-        // 3. 创建集合
+        // 3. 创建集合c todo 分区创建
         try {
             CreateCollectionReq createReq = CreateCollectionReq.builder()
                     .collectionName(collectionName)
@@ -185,7 +171,7 @@ public class MilvusService {
             jsonDataList.add(jsonData);
         }
 
-        // 3. 执行批量插入
+        // 3. 执行批量插入  todo “区分可重试异常 + 重试 + 计数校验 + 失败数据记录”，保证插入的可靠性
         try {
             InsertReq insertReq = InsertReq.builder()
                     .collectionName(collectionName)
@@ -202,7 +188,7 @@ public class MilvusService {
     }
 
     /**
-     * 单向量基础检索
+     * 单向量基础检索 todo 文本转向量化在这一层做
      *
      * @param collectionName 集合名
      * @param queryVector    检索向量（float[]）
@@ -277,7 +263,7 @@ public class MilvusService {
     }
 
     /**
-     * 多向量分区检索
+     * 多向量多分区检索
      *
      * @param collectionName 集合名
      * @param queryVectors   检索向量列表（float[]）
@@ -312,7 +298,7 @@ public class MilvusService {
      * @param queryVector
      * @param topK
      * @param outputFields
-     * @param filter
+     * @param filter todo filter构造器
      * @return
      */
     public List<List<SearchResp.SearchResult>> searchBySingleVectorWithFilter(
@@ -393,7 +379,7 @@ public class MilvusService {
      * 多向量范围检索
      *
      * @param collectionName
-     * @param queryVector
+     * @param queryVectors
      * @param topK
      * @param outputFields
      * @param rangeParams
@@ -401,7 +387,7 @@ public class MilvusService {
      */
     public List<List<SearchResp.SearchResult>> searchByBatchVectorWithRange(
             String collectionName,
-            float[] queryVector,
+            List<float[]> queryVectors,
             int topK,
             List<String> outputFields,
             Map<String, Object> rangeParams) {
@@ -409,7 +395,7 @@ public class MilvusService {
 
         MilvusSearchParam param = MilvusSearchParam.builder()
                 .collectionName(collectionName)
-                .queryVectors(Collections.singletonList(queryVector))
+                .queryVectors(queryVectors)
                 .topK(topK)
                 .outputFields(outputFields)
                 .rangeParams(rangeParams)
@@ -485,6 +471,8 @@ public class MilvusService {
             throw new RuntimeException("向量检索失败：" + e.getMessage(), e);
         }
     }
+
+
 
     /**
      * 通用灵活检索：业务方自主组装SearchReq（支持任意复杂组合：分区+过滤+范围+分组等）
@@ -589,7 +577,7 @@ public class MilvusService {
 
 
     /**
-     * 迭代式向量搜索
+     * 分页查询
      *
      * @param searchIteratorReq 业务方自主组装的迭代检索请求（包含集合名、向量、批次大小等所有参数）
      */
