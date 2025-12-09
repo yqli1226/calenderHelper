@@ -11,6 +11,8 @@ import io.milvus.v2.common.IndexParam;
 import io.milvus.v2.service.collection.request.CreateCollectionReq;
 import io.milvus.v2.service.collection.request.DropCollectionReq;
 import io.milvus.v2.service.collection.request.HasCollectionReq;
+import io.milvus.v2.service.partition.request.CreatePartitionReq;
+import io.milvus.v2.service.partition.request.ListPartitionsReq;
 import io.milvus.v2.service.vector.request.GetReq;
 import io.milvus.v2.service.vector.request.HybridSearchReq;
 import io.milvus.v2.service.vector.request.InsertReq;
@@ -34,6 +36,7 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -44,7 +47,6 @@ public class MilvusService {
     private MilvusConfig milvusConfig;
     @Autowired
     private EmbeddingModel embeddingModel;
-
     private MilvusClientV2 client;
     private final Gson gson = new Gson();
 
@@ -72,10 +74,11 @@ public class MilvusService {
             return;
         }
 
-        // 3. 创建集合c todo 分区创建
+        // 3. 创建集合
         try {
             CreateCollectionReq createReq = CreateCollectionReq.builder()
                     .collectionName(collectionName)
+
                     .collectionSchema(schema)
                     .indexParams(indexParams)
                     .build();
@@ -84,6 +87,174 @@ public class MilvusService {
         } catch (Throwable e) {
             log.error("创建集合{}失败", collectionName, e);
             throw new RuntimeException("创建集合失败：" + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 创建单个 Milvus 集合分区（基础方法）
+     *
+     * @param collectionName 集合名称（不能为空）
+     * @param partitionName  分区名称（不能为空，且不能与已有分区重名）
+     * @return boolean 创建结果：true-创建成功/已存在，false-创建失败
+     * @throws RuntimeException 核心异常（如集合不存在、参数非法等）
+     */
+    public boolean createPartition(String collectionName, String partitionName) {
+        // 1. 严格参数校验
+        Assert.hasText(collectionName, "集合名称（collectionName）不能为空");
+        Assert.hasText(partitionName, "分区名称（partitionName）不能为空");
+
+        // 2. 检查集合是否已存在
+        if (!hasCollection(collectionName)) {
+            log.warn("集合{}不存在", collectionName);
+            return false;
+        }
+
+        try {
+            // 2.1 检查分区是否已存在，避免重复创建
+            if (isPartitionExists(collectionName, partitionName)) {
+                log.warn("分区 {} 已存在于集合 {}，无需重复创建", partitionName, collectionName);
+                return true; // 已存在视为“创建成功”（业务层面）
+            }
+
+            // 3. 构建创建分区请求
+            CreatePartitionReq createPartitionReq = CreatePartitionReq.builder()
+                    .collectionName(collectionName)
+                    .partitionName(partitionName)
+                    .build();
+
+            // 4. 执行创建操作
+            client.createPartition(createPartitionReq);
+            log.info("成功为集合 {} 创建分区 {}", collectionName, partitionName);
+
+            // 5. 二次校验（确保创建成功）
+            if (isPartitionExists(collectionName, partitionName)) {
+                return true;
+            } else {
+                log.error("创建分区 {} 后校验不存在，集合 {}", partitionName, collectionName);
+                return false;
+            }
+
+        } catch (IllegalArgumentException e) {
+            log.error("创建分区参数非法，集合 {}，分区 {}：{}", collectionName, partitionName, e.getMessage());
+            throw new RuntimeException("创建分区参数非法：" + e.getMessage(), e);
+        } catch (Throwable e) {
+            log.error("创建分区失败，集合 {}，分区 {}：{}", collectionName, partitionName, e.getMessage(), e);
+            throw new RuntimeException("创建 Milvus 分区失败：" + e.getMessage(), e);
+        }
+    }
+
+    /**
+     * 串行批量创建 Milvus 集合分区（带失败自动重试）
+     *
+     * @param collectionName 集合名称
+     * @param partitionNames 分区名称列表（不能为空）
+     * @param maxRetry       失败重试最大次数（≥0，0 表示不重试）
+     * @return 最终失败的分区名称列表（为空则全部成功）
+     */
+    public List<String> batchCreatePartitions(String collectionName, List<String> partitionNames, int maxRetry) {
+        // 1. 参数校验
+        Assert.hasText(collectionName, "集合名称（collectionName）不能为空");
+        Assert.notEmpty(partitionNames, "分区名称列表（partitionNames）不能为空");
+        Assert.isTrue(maxRetry >= 0, "失败重试最大次数（maxRetry）不能为负数");
+
+        // 2. 检查集合是否已存在
+        if (!hasCollection(collectionName)) {
+            log.warn("集合{}不存在", collectionName);
+            throw new RuntimeException("集合不存在：" + collectionName);
+        }
+
+        // 21. 分区名称去重，避免重复创建
+        List<String> distinctPartitionNames = partitionNames.stream().distinct().toList();
+        if (distinctPartitionNames.size() != partitionNames.size()) {
+            log.warn("分区名称列表包含重复项，已自动去重，原数量 {}，去重后 {}", partitionNames.size(), distinctPartitionNames.size());
+        }
+
+        // 3. 创建分区，收集首次失败的分区
+        List<String> failedPartitions = new ArrayList<>();
+        for (String partitionName : distinctPartitionNames) {
+            try {
+                boolean createSuccess = createPartition(collectionName, partitionName);
+                if (!createSuccess) {
+                    failedPartitions.add(partitionName);
+                }
+            } catch (Throwable e) {
+                log.error("首次创建分区 {} 失败，集合 {}：{}", partitionName, collectionName, e.getMessage());
+                failedPartitions.add(partitionName);
+            }
+        }
+
+        // 4. 若无需重试或无失败分区，直接返回
+        if (maxRetry == 0 || failedPartitions.isEmpty()) {
+            logResult(collectionName, distinctPartitionNames.size(), failedPartitions);
+            return failedPartitions;
+        }
+
+        // 5. 失败分区自动重试逻辑
+        List<String> currentFailedPartitions = new ArrayList<>(failedPartitions);
+        int retryCount = 0;
+
+        while (retryCount < maxRetry && !currentFailedPartitions.isEmpty()) {
+            retryCount++;
+            log.info("开始第 {} 次重试，待重试分区数量：{}，分区列表：{}", retryCount, currentFailedPartitions.size(), currentFailedPartitions);
+
+            // 临时存储本次重试失败的分区
+            List<String> tempFailed = new ArrayList<>();
+
+            // 对当前失败的分区再次串行创建
+            for (String partitionName : currentFailedPartitions) {
+                try {
+                    boolean retrySuccess = createPartition(collectionName, partitionName);
+                    if (!retrySuccess) {
+                        tempFailed.add(partitionName);
+                    } else {
+                        log.info("第 {} 次重试创建分区 {} 成功，集合 {}", retryCount, partitionName, collectionName);
+                    }
+                } catch (Throwable e) {
+                    log.error("第 {} 次重试创建分区 {} 失败，集合 {}：{}", retryCount, partitionName, collectionName, e.getMessage());
+                    tempFailed.add(partitionName);
+                }
+            }
+            // 更新失败分区列表（本次重试后仍失败的）
+            currentFailedPartitions = tempFailed;
+        }
+
+        // 6. 最终结果日志
+        logResult(collectionName, distinctPartitionNames.size(), currentFailedPartitions);
+        return currentFailedPartitions;
+    }
+
+    /**
+     * 重载方法：默认不重试（maxRetry = 0），兼容原有调用
+     */
+    public List<String> batchCreatePartitions(String collectionName, List<String> partitionNames) {
+        return batchCreatePartitions(collectionName, partitionNames, 0);
+    }
+
+    /**
+     * 辅助方法：打印批量创建结果日志
+     */
+    private void logResult(String collectionName, int totalCount, List<String> failedPartitions) {
+        if (failedPartitions.isEmpty()) {
+            log.info("批量创建分区完成，集合 {}，总数量 {}，全部成功创建/已存在", collectionName, totalCount);
+        } else {
+            log.error("批量创建分区完成，集合 {}，总数量 {}，最终失败数量 {}，失败分区：{}",
+                    collectionName, totalCount, failedPartitions.size(), failedPartitions);
+        }
+    }
+
+    /**
+     * 检查指定分区是否存在于集合中
+     */
+    private boolean isPartitionExists(String collectionName, String partitionName) {
+        try {
+            ListPartitionsReq listPartitionsReq = ListPartitionsReq.builder()
+                    .collectionName(collectionName)
+                    .build();
+            List<String> existingPartitions = client.listPartitions(listPartitionsReq);
+            return existingPartitions.contains(partitionName);
+        } catch (Throwable e) {
+            log.error("查询集合 {} 的分区列表失败：{}", collectionName, e.getMessage(), e);
+            throw new RuntimeException("查询分区列表失败：" + e.getMessage(), e);
         }
     }
 
