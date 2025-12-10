@@ -465,7 +465,7 @@ public class MilvusService {
      * @param queryText
      * @param topK
      * @param outputFields
-     * @param filter         todo filter构造器
+     * @param filter
      * @return
      */
     public List<List<SearchResp.SearchResult>> searchBySingleVectorWithFilter(
