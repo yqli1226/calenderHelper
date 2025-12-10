@@ -1,11 +1,9 @@
 package com.arclearn.calendarhelper.memory.milvus.service;
 
-import com.arclearn.calendarhelper.common.config.MilvusConfig;
 import com.arclearn.calendarhelper.memory.milvus.dto.MilvusSearchParam;
 import com.google.gson.Gson;
 import com.google.gson.JsonObject;
 import io.milvus.orm.iterator.SearchIterator;
-import io.milvus.v2.client.ConnectConfig;
 import io.milvus.v2.client.MilvusClientV2;
 import io.milvus.v2.common.IndexParam;
 import io.milvus.v2.service.collection.request.CreateCollectionReq;
@@ -24,7 +22,6 @@ import io.milvus.v2.service.vector.response.GetResp;
 import io.milvus.v2.service.vector.response.InsertResp;
 import io.milvus.v2.service.vector.response.QueryResp;
 import io.milvus.v2.service.vector.response.SearchResp;
-import jakarta.annotation.PostConstruct;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
 import org.springframework.ai.embedding.EmbeddingModel;
@@ -36,15 +33,12 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 @Slf4j
 @Service
 public class MilvusService {
 
-    @Autowired
-    private MilvusConfig milvusConfig;
     @Autowired
     private EmbeddingModel embeddingModel;
     private MilvusClientV2 client;
@@ -99,6 +93,7 @@ public class MilvusService {
      * @throws RuntimeException 核心异常（如集合不存在、参数非法等）
      */
     public boolean createPartition(String collectionName, String partitionName) {
+
         // 1. 严格参数校验
         Assert.hasText(collectionName, "集合名称（collectionName）不能为空");
         Assert.hasText(partitionName, "分区名称（partitionName）不能为空");
@@ -144,7 +139,7 @@ public class MilvusService {
     }
 
     /**
-     * 串行批量创建 Milvus 集合分区（带失败自动重试）
+     * 批量创建 Milvus 集合分区（带失败自动重试）
      *
      * @param collectionName 集合名称
      * @param partitionNames 分区名称列表（不能为空）
@@ -185,7 +180,7 @@ public class MilvusService {
 
         // 4. 若无需重试或无失败分区，直接返回
         if (maxRetry == 0 || failedPartitions.isEmpty()) {
-            logResult(collectionName, distinctPartitionNames.size(), failedPartitions);
+            createPartitionLogResult(collectionName, distinctPartitionNames.size(), failedPartitions);
             return failedPartitions;
         }
 
@@ -214,12 +209,12 @@ public class MilvusService {
                     tempFailed.add(partitionName);
                 }
             }
-            // 更新失败分区列表（本次重试后仍失败的）
+            // 更新失败分区列表
             currentFailedPartitions = tempFailed;
         }
 
         // 6. 最终结果日志
-        logResult(collectionName, distinctPartitionNames.size(), currentFailedPartitions);
+        createPartitionLogResult(collectionName, distinctPartitionNames.size(), currentFailedPartitions);
         return currentFailedPartitions;
     }
 
@@ -231,9 +226,9 @@ public class MilvusService {
     }
 
     /**
-     * 辅助方法：打印批量创建结果日志
+     * 批量创建分区结果日志
      */
-    private void logResult(String collectionName, int totalCount, List<String> failedPartitions) {
+    private void createPartitionLogResult(String collectionName, int totalCount, List<String> failedPartitions) {
         if (failedPartitions.isEmpty()) {
             log.info("批量创建分区完成，集合 {}，总数量 {}，全部成功创建/已存在", collectionName, totalCount);
         } else {
@@ -478,7 +473,8 @@ public class MilvusService {
             String queryText,
             int topK,
             List<String> outputFields,
-            String filter) {
+            String filter,
+            Map<String, Object> filterParam) {
         Assert.hasText(filter, "过滤检索失败：过滤条件不能为空");
 
         MilvusSearchParam param = MilvusSearchParam.builder()
@@ -487,6 +483,7 @@ public class MilvusService {
                 .topK(topK)
                 .outputFields(outputFields)
                 .filter(filter) // 仅设置过滤参数
+                .filterParam(filterParam)
                 .build();
         return doSearch(param);
     }
@@ -506,7 +503,8 @@ public class MilvusService {
             List<String> queryTexts,
             int topK,
             List<String> outputFields,
-            String filter) {
+            String filter,
+            Map<String, Object> filterParam) {
         Assert.hasText(filter, "过滤条件不能为空");
 
         MilvusSearchParam param = MilvusSearchParam.builder()
@@ -515,6 +513,7 @@ public class MilvusService {
                 .topK(topK)
                 .outputFields(outputFields)
                 .filter(filter)
+                .filterParam(filterParam)
                 .build();
         return doSearch(param);
     }
@@ -614,6 +613,7 @@ public class MilvusService {
         // 4.1 过滤条件
         if (StringUtils.isNotBlank(param.getFilter())) {
             reqBuilder.filter(param.getFilter());
+            reqBuilder.filterTemplateValues(param.getFilterParam());
             log.info("集合[{}]检索：过滤条件={}", param.getCollectionName(), param.getFilter());
         }
         // 4.2 分区参数
