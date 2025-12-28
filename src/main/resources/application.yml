@@ -1,4 +1,10 @@
+# ======================================================================================================================
+# 核心应用配置
+# ======================================================================================================================
 spring:
+  application:
+      name: calendarHelper
+  # JWT核心配置
   jwt:
     secret-key: "R7$pG2xQ@5fM9zK8#dE4!aH6^jL1%vT3"
     access-token-expire: 1800000
@@ -6,9 +12,27 @@ spring:
     token-prefix: "Bearer "
     header: "Authorization"
 
+  # Redis配置
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+      timeout: 3000
+      lettuce:
+        pool:
+          max-active: 8
+          max-idle: 8
+          min-idle: 2
+          max-wait: -1
+  # =====================================================================================================================
+  # 飞书应用配置
+  # =====================================================================================================================
   feishu:
     client-id: "cli_a8654a6ab138500e"  # 飞书应用 Client ID
     client-secret: "RUdihiVhtXa9BM3gHiIrwNi6Vyi56PJn" # 飞书应用 Client Secret
+    app-id: "cli_a8654a6ab138500e" # 飞书应用 App ID
+    app-secret: "RUdihiVhtXa9BM3gHiIrwNi6Vyi56PJn" # 飞书应用 App Secret
     # redirect-uri: "https://your-domain.com/feishu/auth/callback" # 回调地址 飞书配置
     # redirect-uri: "https://open.feishu.cn/api-explorer/loading" # 回调地址 飞书配置
     redirect-uri: "http://localhost:8080/feishu/auth/callback" # 回调地址 飞书配置
@@ -18,7 +42,7 @@ spring:
 
     # 这是全量的用户权限，如果需要限制用户权限请缩小scope范围
     # 其中offline_access是返回refreshToken的必要权限
-    scope: |- 
+    scope: |-
       calendar:calendar
       calendar:calendar.acl:create
       calendar:calendar.acl:delete
@@ -33,3 +57,18 @@ spring:
       contact:user.employee_id:readonly
       contact:user.id:readonly
       offline_access
+
+
+# ======================================================================================================================
+# LangChain4j配置
+# =====================================================================================================================
+langchain4j:
+  open-ai:
+    chat-model:
+      api-key: ${DEEPSEEK_API_KEY:sk-0b2e952f0ce243248b58103e451348d4}
+      base-url: https://api.deepseek.com
+      model-name: deepseek-chat
+      temperature: 0.7
+      log-reesponses: true
+      log-requests: true
+

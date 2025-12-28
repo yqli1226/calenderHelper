@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.*;
 import java.io.IOException;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 
@@ -39,14 +40,16 @@ public class FeishuAuthController {
      * 1. 引导用户跳转到飞书免登录授权页（内部应用自动授权，无需用户确认）
      */
     @GetMapping("/auto-auth")
-    public void autoAuth(HttpServletResponse response) throws IOException {
+    public void autoAuth(@RequestParam(value = "state" ,required = false) String state,
+                         HttpServletResponse response) throws IOException {
         // 构建飞书授权链接（拼接必要参数）
         String authUrl = String.format(
                 "%s?client_id=%s&response_type=code&redirect_uri=%s&scope=%s",
                 feishuAuthUrl,
                 feishuClientId,
                 URLEncoder.encode(feishuRedirectUri, StandardCharsets.UTF_8),
-                scope
+                scope,
+                state != null ? state : ""
         );
         // 重定向到飞书授权页
         response.sendRedirect(authUrl);
@@ -58,7 +61,9 @@ public class FeishuAuthController {
      */
     @GetMapping("/callback")
     public ResponseEntity<Map<String, String>> authCallback(
-            @RequestParam("code") String authCode) throws Exception {
+            @RequestParam(value = "state", required = false) String state,
+            @RequestParam("code") String authCode,
+            HttpServletResponse response) throws Exception {
 
         // 步骤1：用授权码兑换飞书 Token
         UserTokenService.TokenInfo feishuTokenInfo = userTokenService.exchangeTokenByCode(authCode);
