@@ -284,4 +284,12 @@ public class ScheduleControllor {
             return Jsons.DEFAULT.toJson(resp.getData());
         }
     }
+
+    public String getScheduleListForRobot(String calendarId, String startTime, String endTime) {
+        // 内部调用原有的复杂方法，填入默认值
+        return this.getScheduleList(null, calendarId, startTime, endTime, null, 50, "open_id");
+    }
+
+
+
 }

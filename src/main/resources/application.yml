@@ -25,6 +25,13 @@ spring:
           max-idle: 8
           min-idle: 2
           max-wait: -1
+
+  # MySQL
+  datasource:
+    driver-class-name:
+    url:
+      username: root
+      password:
   # =====================================================================================================================
   # 飞书应用配置
   # =====================================================================================================================
@@ -72,3 +79,12 @@ langchain4j:
       log-reesponses: true
       log-requests: true
 
+# =====================================================================================================================
+# mybatis plus
+# =====================================================================================================================
+mybatis-plus:
+  mapper-locations: classpath:/mapper/**/*.xml
+  type-aliases-package: com.arclearn.calendarhelper.infrastructure.memory.po
+  configuration:
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl
+    map-underscore-to-camel-case: true

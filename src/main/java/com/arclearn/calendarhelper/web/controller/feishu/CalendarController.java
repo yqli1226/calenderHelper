@@ -142,4 +142,23 @@ public class CalendarController {
             return "成功";
         }
     }
+
+    // feishu.cn_vvGPQCh9kgJHXzuc8iTT2a@group.calendar.feishu.cn
+    public String queryCalendarIdByOpenId() throws Exception {
+        PrimaryCalendarReq req = PrimaryCalendarReq.newBuilder()
+                .userIdType("open_id")
+                .build();
+
+        PrimaryCalendarResp resp = feishuWebConfig.getClient().calendar().v4().calendar().primary(req);
+        System.out.println(Jsons.DEFAULT.toJson(resp.getData()));
+
+        // 处理服务端错误
+        if (!resp.success()) {
+            System.out.println(String.format("code:%s,msg:%s,reqId:%s, resp:%s",
+                    resp.getCode(), resp.getMsg(), resp.getRequestId(), Jsons.createGSON(true, false).toJson(JsonParser.parseString(new String(resp.getRawResponse().getBody(), StandardCharsets.UTF_8)))));
+            return "处理飞书服务端异常";
+        }
+
+        return Jsons.DEFAULT.toJson(resp.getData());
+    }
 }
