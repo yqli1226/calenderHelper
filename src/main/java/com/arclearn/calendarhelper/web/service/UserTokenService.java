@@ -4,6 +4,7 @@ import com.alibaba.fastjson.JSON;
 import com.alibaba.fastjson.JSONObject;
 import com.arclearn.calendarhelper.common.enmu.RedisPrefixEnum;
 import lombok.Data;
+import lombok.extern.slf4j.Slf4j;
 import org.apache.http.HttpEntity;
 import org.apache.http.client.methods.CloseableHttpResponse;
 import org.apache.http.client.methods.HttpGet;
@@ -22,6 +23,7 @@ import java.util.concurrent.TimeUnit;
 
 // 自定义的token管理服务示例
 @Service
+@Slf4j
 public class UserTokenService {
     @Autowired
     private RedisTemplate<String, String> redisTemplate;
@@ -41,6 +43,8 @@ public class UserTokenService {
     private static final long ACCESS_TOKEN_EXPIRE_SECONDS = 2 * 3600;
     // refreshToken 过期时间：30天
     private static final long REFRESH_TOKEN_EXPIRE_SECONDS = 30 * 24 * 3600;
+    // 预留刷新时间（例如15分钟，即900秒）
+    private static final long PRE_REFRESH_SECONDS = 15 * 60;
 
     /**
      * 保存初始的访问令牌和刷新令牌到Redis中
@@ -110,27 +114,45 @@ public class UserTokenService {
         String accessTokenKey = buildRedisKey(RedisPrefixEnum.FEISHU_USER_TOKEN.getPrefix(), userId);
         String refreshTokenKey = buildRedisKey(RedisPrefixEnum.FEISHU_REFRESH_TOKEN.getPrefix(), userId);
 
+        // 获取剩余过期时间（秒）
+        Long expire = redisTemplate.getExpire(accessTokenKey, TimeUnit.SECONDS);
         // 尝试直接获取未过期的 accessToken
         String accessToken = redisTemplate.opsForValue().get(accessTokenKey);
-        if (accessToken != null) {
-            return accessToken;
+        if (accessToken == null || expire == null || expire <= PRE_REFRESH_SECONDS) {
+            log.info("用户 {} 的 Token 即将过期或已失效 (剩余 {} 秒)，触发预刷新...", userId, expire);
+            String refreshToken = redisTemplate.opsForValue().get(refreshTokenKey);
+            if (refreshToken == null) {
+                throw new Exception("用户登录状态已过期，请重新进行飞书授权。");
+            }
+            try {
+                // 执行刷新逻辑
+                TokenInfo newTokenInfo = refreshToken(refreshToken);
+
+                // 更新 Redis
+                saveTokensToRedis(userId, newTokenInfo);
+                return newTokenInfo.getAccessToken();
+            } catch (Exception e) {
+                // 如果刷新失败（比如 RefreshToken 也过期了），清除所有记录
+                redisTemplate.delete(accessTokenKey);
+                redisTemplate.delete(refreshTokenKey);
+                throw e;
+            }
         }
+        return accessToken;
+    }
 
-        // accessToken 已过期或不存在，尝试获取 refreshToken
-        String refreshToken = redisTemplate.opsForValue().get(refreshTokenKey);
-        if (refreshToken == null) {
-            // refreshToken 也不存在，说明用户会话已失效，需要重新授权
-            throw new Exception("用户登录状态已过期，请重新进行飞书授权。");
-        }
+    /**
+     * 提取公共的保存逻辑，确保过期时间管理一致 TODO:这里在MVP阶段写死过期时间。短时间内飞书不会做更新，应该是通过参数传递获得而不是直接写死
+     */
+    private void saveTokensToRedis(String userId, TokenInfo info) {
+        String accessTokenKey = buildRedisKey(RedisPrefixEnum.FEISHU_USER_TOKEN.getPrefix(), userId);
+        String refreshTokenKey = buildRedisKey(RedisPrefixEnum.FEISHU_REFRESH_TOKEN.getPrefix(), userId);
 
-        // 使用 refreshToken 刷新 accessToken
-        TokenInfo newTokenInfo = refreshToken(refreshToken);
-        // 将新的令牌对保存回 Redis
-        redisTemplate.opsForValue().set(accessTokenKey, newTokenInfo.getAccessToken(), ACCESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
-        // 更新refreshToken，过期时间为30天
-        redisTemplate.opsForValue().set(refreshTokenKey, newTokenInfo.getRefreshToken(), REFRESH_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
+        // AccessToken 存 2 小时
+        redisTemplate.opsForValue().set(accessTokenKey, info.getAccessToken(), ACCESS_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
 
-        return newTokenInfo.getAccessToken();
+        // RefreshToken 存 30 天。注意：不要在原有时间上累加，而是固定存 30 天
+        redisTemplate.opsForValue().set(refreshTokenKey, info.getRefreshToken(), REFRESH_TOKEN_EXPIRE_SECONDS, TimeUnit.SECONDS);
     }
 
     // 调用飞书刷新token接口

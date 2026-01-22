@@ -19,11 +19,6 @@ import java.time.LocalDateTime;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-/**
- * TODO
- * 多重消息回复问题
- * 解决方案：在冒烟阶段可以先忽略。但在正式开发时，我们需要在 FeishuMessageHandler 中增加一个简单的 Redis 幂等去重（根据 message_id 判断是否处理过）。
- */
 
 @Component
 @Slf4j
@@ -80,8 +75,8 @@ public class FeishuMessageHandler {
 
     /**
      * 解析飞书消息内容
-     * @param rawContent
-     * @return
+     * @param rawContent 原始消息内容
+     * @return String 解析后的文本内容
      */
     private String parseContent(String rawContent) {
         try {
@@ -122,9 +117,9 @@ public class FeishuMessageHandler {
 
     /**
      * 建构回复格式
-     * @param aiReply
-     * @param userInput
-     * @return
+     * @param aiReply AI 回复内容
+     * @param userInput 用户指令
+     * @return 包装成JSON内容的回复内容
      */
     private String formatLarkReply(String aiReply, String userInput) {
         String text = "【AI 回复】：" + aiReply + "\n----------------\n【用户指令】：" + userInput;
@@ -133,8 +128,8 @@ public class FeishuMessageHandler {
 
     /**
      * 处理特殊符号转置
-     * @param content
-     * @return
+     * @param content 待转置内容
+     * @return 转置后的内容
      */
     private String escape(String content) {
         if (content == null) {
@@ -147,6 +142,29 @@ public class FeishuMessageHandler {
                 .replace("\n", "\\n")
                 .replace("\r", "\\r")
                 .replace("\t", "\\t");
+    }
+
+
+    /**
+     * 处理非文本消息的引导逻辑
+     */
+    public  void handleNonTextMessage(P2MessageReceiveV1 event) {
+        String msgType = event.getEvent().getMessage().getMessageType();
+        String openId = event.getEvent().getSender().getSenderId().getOpenId();
+        String chatId = event.getEvent().getMessage().getChatId();
+        String messageId = event.getEvent().getMessage().getMessageId();
+        String chatType = event.getEvent().getMessage().getChatType();
+        log.info("收到用户 {} 的非文本消息，类型为: {}", openId, msgType);
+
+        String hintText = switch (msgType) {
+            case "image" -> "📸 收到一张图片。目前我主要处理文字指令，图片识别功能正在研发中。";
+            case "audio" -> "🎤 收到一段语音。由于环境限制，建议您先发送文字指令。";
+            case "file"  -> "📂 收到一个文件。目前我暂不支持处理文件附件。";
+            default      -> "⚠️ 收到不支持的消息类型。您可以试着说：‘查看今天日程’。";
+        };
+        String jsonReply = String.format("{\"text\": \"%s\"}", escape(hintText));
+        // 使用之前的 feishuUserInteractionHandler 或独立的发送工具推送这条提示
+        sendResponse(chatType, chatId, messageId, jsonReply);
     }
 
 

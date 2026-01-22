@@ -1,6 +1,5 @@
 package com.arclearn.calendarhelper.common.config;
 
-import com.arclearn.calendarhelper.core.agent.CalendarAgent;
 import com.arclearn.calendarhelper.infrastructure.feishu.FeishuMessageHandler;
 import com.arclearn.calendarhelper.infrastructure.feishu.FeishuUserInteractionHandler;
 import com.arclearn.calendarhelper.infrastructure.memory.repository.UserAuthStatusRepository;
@@ -8,6 +7,7 @@ import com.arclearn.calendarhelper.web.service.UserTokenService;
 import com.lark.oapi.event.EventDispatcher;
 import com.lark.oapi.service.im.ImService;
 import com.lark.oapi.service.im.v1.model.P2ChatAccessEventBotP2pChatEnteredV1;
+import com.lark.oapi.service.im.v1.model.P2MessageReceiveV1;
 import com.lark.oapi.ws.Client; // 长连接客户端（别名冲突时可全类名使用）
 import jakarta.annotation.PostConstruct;
 import lombok.Data;
@@ -50,10 +50,13 @@ public class LarkWsComponent {
         EventDispatcher eventDispatcher = EventDispatcher.newBuilder(appId, appSecret)
                 .onP2MessageReceiveV1(new ImService.P2MessageReceiveV1Handler() {
                     @Override
-                    public void handle(com.lark.oapi.service.im.v1.model.P2MessageReceiveV1 event) {
+                    public void handle(P2MessageReceiveV1 event) {
                         // 逻辑路由：只过滤文本消息
                         if ("text".equals(event.getEvent().getMessage().getMessageType())) {
                             feishuMessageHandler.handleTextMessage(event);
+                        }
+                        else {
+                            feishuMessageHandler.handleNonTextMessage(event);
                         }
                     }
                 })
@@ -61,10 +64,9 @@ public class LarkWsComponent {
                         new ImService.P2ChatAccessEventBotP2pChatEnteredV1Handler() {
                             @Override
                             public void handle(P2ChatAccessEventBotP2pChatEnteredV1 event) {
-
                                 String openId = event.getEvent().getOperatorId().getOpenId();
 
-                                // 防止重复检查，5分钟内只检查一次, 需要搭配15分钟软过期使用 TODO userAccessToken 15分钟软过期
+                                // 防止重复检查，5分钟内只检查一次, 需要搭配15分钟软过期使用
                                 if (!userAuthStatusRepository.trySetCheckLock(openId, Duration.ofMinutes(5))) {
                                     log.debug("用户 {} 5分钟内已检查过，跳过", openId);
                                     return;
@@ -103,8 +105,7 @@ public class LarkWsComponent {
                 log.info("🚀 飞书长连接组件启动成功 [AppId: {}]", appId);
                 larkWsClient.start(); // 阻塞线程，保持长连接
             } catch (Throwable t) {
-                System.err.println("飞书长连接启动失败：" + t.getMessage());
-                t.printStackTrace();
+                log.error("🚀 飞书长连接启动失败，AppId: {}", appId, t);
             }
         }, "lark-ws-thread").start();
     }
