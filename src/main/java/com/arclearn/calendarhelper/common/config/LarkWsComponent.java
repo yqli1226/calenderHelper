@@ -104,8 +104,11 @@ public class LarkWsComponent {
 
                 log.info("🚀 飞书长连接组件启动成功 [AppId: {}]", appId);
                 larkWsClient.start(); // 阻塞线程，保持长连接
+            } catch (Exception e) {
+                // 记录完整堆栈，去掉 printStackTrace
+                log.error("❌ 飞书长连接运行中发生异常 [AppId: {}]", appId, e);
             } catch (Throwable t) {
-                log.error("🚀 飞书长连接启动失败，AppId: {}", appId, t);
+                log.error("🚨 飞书长连接发生严重系统错误", t);
             }
         }, "lark-ws-thread").start();
     }

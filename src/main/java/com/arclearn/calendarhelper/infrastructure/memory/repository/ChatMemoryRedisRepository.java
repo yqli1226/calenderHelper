@@ -1,5 +1,7 @@
 package com.arclearn.calendarhelper.infrastructure.memory.repository;
 
+import com.arclearn.calendarhelper.common.base.BaseRedisRepository;
+import com.arclearn.calendarhelper.common.enmu.RedisPrefixEnum;
 import dev.langchain4j.data.message.ChatMessage;
 import dev.langchain4j.data.message.ChatMessageDeserializer;
 import dev.langchain4j.data.message.ChatMessageSerializer;
@@ -10,46 +12,56 @@ import java.time.Duration;
 import java.util.List;
 
 @Repository
-public class ChatMemoryRedisRepository {
-    // 命名空间为calendar:wm:session:{userId}
-    private final String CHAT_MEMORY_PREFIX = "calendar:wm:session:";
-    private final RedisTemplate<String, String> redisTemplate;
+public class ChatMemoryRedisRepository extends BaseRedisRepository {
 
+    // 定义前缀
+    private static final String CHAT_MEMORY_PREFIX = RedisPrefixEnum.CALENDAR_WM_SESSION.getPrefix();
+    // 定义过期时间
     private static final Duration TTL = Duration.ofHours(24);
 
-    public ChatMemoryRedisRepository (RedisTemplate<String, String> redisTemplate) {
-        this.redisTemplate = redisTemplate;
+    public ChatMemoryRedisRepository(RedisTemplate<String, String> redisTemplate) {
+        super(redisTemplate);
+    }
+
+    @Override
+    protected String getPrefix() {
+        return CHAT_MEMORY_PREFIX;
     }
 
     /**
-     * 滑动续期
-     * @param memoryId userId即飞书的OpenId
-     * @return WM
+     * 获取对话记忆并滑动续期
+     * @param memoryId 飞书的 OpenId
+     * @return 聊天消息列表
      */
-    public List<ChatMessage> get(Object memoryId) {
-        String key = buildKey(memoryId);
-        String json = redisTemplate.opsForValue().get(key);
+    public List<ChatMessage> getMessage(Object memoryId) {
+        // 调用父类的 get 方法
+        String json = super.get(memoryId);
 
         if (json != null) {
-            redisTemplate.expire(key, TTL);
+            // 调用父类的 expire 方法进行滑动续期
+            super.expire(memoryId, TTL);
             return ChatMessageDeserializer.messagesFromJson(json);
         }
         return null;
     }
 
+    /**
+     * 保存对话记忆
+     * @param memoryId 飞书的 OpenId
+     * @param messages 聊天消息列表
+     */
     public void save(Object memoryId, List<ChatMessage> messages) {
-        String key = buildKey(memoryId);
         String json = ChatMessageSerializer.messagesToJson(messages);
-        redisTemplate.opsForValue().set(key, json, TTL);
+        // 调用父类的 setWithTtl 方法
+        super.setWithTtl(memoryId, json, TTL);
     }
 
+    /**
+     * 删除对话记忆
+     * @param memoryId 飞书的 OpenId
+     */
     public void delete(Object memoryId) {
-        String key = buildKey(memoryId);
-        redisTemplate.delete(key);
+        // 直接使用父类的 redisTemplate 进行删除操作
+        redisTemplate.delete(buildKey(memoryId));
     }
-
-    private String buildKey(Object memoryId) {
-        return CHAT_MEMORY_PREFIX + memoryId.toString();
-    }
-
 }

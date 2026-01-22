@@ -1,6 +1,7 @@
 package com.arclearn.calendarhelper.infrastructure.memory.repository;
 
 import com.arclearn.calendarhelper.common.base.BaseRedisRepository;
+import com.arclearn.calendarhelper.common.enmu.RedisPrefixEnum;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -9,7 +10,7 @@ import java.time.Duration;
 @Repository
 public class UserAuthStatusRepository extends BaseRedisRepository {
 
-    private final String AUTH_LOCK_PREFIX = "calendar:lock:auth_check:";
+    private static  final String AUTH_LOCK_PREFIX = RedisPrefixEnum.CALENDAR_AUTH_CHECK_LOCK.getPrefix();
 
     public UserAuthStatusRepository(RedisTemplate<String, String> redisTemplate) {
         super(redisTemplate);

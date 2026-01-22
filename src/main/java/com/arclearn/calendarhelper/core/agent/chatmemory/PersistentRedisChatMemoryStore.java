@@ -22,7 +22,7 @@ public class PersistentRedisChatMemoryStore implements ChatMemoryStore {
     @Override
     public List<ChatMessage> getMessages(Object memoryId) {
         // 保证速度，仅从redis中获取
-        return redisRepository.get(memoryId) != null ? redisRepository.get(memoryId) : List.of();
+        return redisRepository.getMessage(memoryId) != null ? redisRepository.getMessage(memoryId) : List.of();
     }
 
     @Override
