@@ -2,6 +2,9 @@ package com.arclearn.calendarhelper.common.config;
 
 import com.arclearn.calendarhelper.core.agent.CalendarAgent;
 import com.arclearn.calendarhelper.infrastructure.feishu.FeishuMessageHandler;
+import com.arclearn.calendarhelper.infrastructure.feishu.FeishuUserInteractionHandler;
+import com.arclearn.calendarhelper.infrastructure.memory.repository.UserAuthStatusRepository;
+import com.arclearn.calendarhelper.web.service.UserTokenService;
 import com.lark.oapi.event.EventDispatcher;
 import com.lark.oapi.service.im.ImService;
 import com.lark.oapi.service.im.v1.model.P2ChatAccessEventBotP2pChatEnteredV1;
@@ -12,6 +15,8 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.stereotype.Component;
+
+import java.time.Duration;
 
 @Component
 @ConfigurationProperties(prefix = "spring.feishu")
@@ -25,6 +30,15 @@ public class LarkWsComponent {
 
     @Autowired
     private FeishuMessageHandler feishuMessageHandler;
+
+    @Autowired
+    private FeishuUserInteractionHandler feishuUserInteractionHandler;
+
+    @Autowired
+    private UserTokenService userTokenService;
+
+    @Autowired
+    private UserAuthStatusRepository userAuthStatusRepository;
 
     /**
      * 初始化事件分发器（包含消息处理逻辑，此时已完成LLM和larkApiClient的注入）
@@ -47,6 +61,24 @@ public class LarkWsComponent {
                         new ImService.P2ChatAccessEventBotP2pChatEnteredV1Handler() {
                             @Override
                             public void handle(P2ChatAccessEventBotP2pChatEnteredV1 event) {
+
+                                String openId = event.getEvent().getOperatorId().getOpenId();
+
+                                // 防止重复检查，5分钟内只检查一次, 需要搭配15分钟软过期使用 TODO userAccessToken 15分钟软过期
+                                if (!userAuthStatusRepository.trySetCheckLock(openId, Duration.ofMinutes(5))) {
+                                    log.debug("用户 {} 5分钟内已检查过，跳过", openId);
+                                    return;
+                                }
+
+                                try {
+                                    // 尝试获取，如果不存在或无法刷新会抛出异常
+                                    userTokenService.getValidAccessToken(openId);
+                                    log.info("用户 {} 身份有效，无需重复授权", openId);
+                                } catch (Exception e) {
+                                    log.warn("用户 {} 身份失效，准备发送授权引导: {}", openId, e.getMessage());
+                                    // 发送消息卡片逻辑
+                                    feishuUserInteractionHandler.sendActivationCard(openId);
+                                }
                                 // 可以在用户进入时主动打招呼，或者留空
                                 log.info("用户进入了对话框");
                             }
