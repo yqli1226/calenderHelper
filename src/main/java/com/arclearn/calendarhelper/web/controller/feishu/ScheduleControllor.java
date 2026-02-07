@@ -280,14 +280,14 @@ public class ScheduleControllor {
                     resp.getCode(), resp.getMsg(), resp.getRequestId(), Jsons.createGSON(true, false).toJson(JsonParser.parseString(new String(resp.getRawResponse().getBody(), StandardCharsets.UTF_8)))));
             return Jsons.DEFAULT.toJson(resp.getData());
         }else {
-            System.out.println(Jsons.DEFAULT.toJson(resp.getData()));
+//            System.out.println(Jsons.DEFAULT.toJson(resp.getData()));
             return Jsons.DEFAULT.toJson(resp.getData());
         }
     }
 
-    public String getScheduleListForRobot(String calendarId, String startTime, String endTime) {
+    public String getScheduleListForRobot(String userAccessToken, String calendarId, String startTime, String endTime) {
         // 内部调用原有的复杂方法，填入默认值
-        return this.getScheduleList(null, calendarId, startTime, endTime, null, 50, "open_id");
+        return this.getScheduleList(userAccessToken, calendarId, startTime, endTime, null, 50, "open_id");
     }
 
 

@@ -142,15 +142,18 @@ public class CalendarController {
             return "成功";
         }
     }
-
+    // TODO 主日历与用户强绑定正常使用是不会变的，所以持久化下来加入缓存中查询提速
     // feishu.cn_vvGPQCh9kgJHXzuc8iTT2a@group.calendar.feishu.cn
-    public String queryCalendarIdByOpenId() throws Exception {
+    public String queryCalendarIdByOpenId(String userAccessToken) throws Exception {
         PrimaryCalendarReq req = PrimaryCalendarReq.newBuilder()
                 .userIdType("open_id")
                 .build();
 
-        PrimaryCalendarResp resp = feishuWebConfig.getClient().calendar().v4().calendar().primary(req);
-        System.out.println(Jsons.DEFAULT.toJson(resp.getData()));
+        RequestOptions options = RequestOptions.newBuilder()
+                .userAccessToken(userAccessToken)
+                .build();
+
+        PrimaryCalendarResp resp = feishuWebConfig.getClient().calendar().v4().calendar().primary(req, options);
 
         // 处理服务端错误
         if (!resp.success()) {
@@ -158,7 +161,8 @@ public class CalendarController {
                     resp.getCode(), resp.getMsg(), resp.getRequestId(), Jsons.createGSON(true, false).toJson(JsonParser.parseString(new String(resp.getRawResponse().getBody(), StandardCharsets.UTF_8)))));
             return "处理飞书服务端异常";
         }
+        UserCalendar[] calendars = resp.getData().getCalendars();
 
-        return Jsons.DEFAULT.toJson(resp.getData());
+        return calendars[0].getCalendar().getCalendarId();
     }
 }

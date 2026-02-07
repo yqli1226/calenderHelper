@@ -1,12 +1,13 @@
 package com.arclearn.calendarhelper.tools.feishu;
 
+import com.arclearn.calendarhelper.common.dto.CalendarEventDTO;
+import com.arclearn.calendarhelper.core.agent.strategy.CalendarActionProvider;
 import com.arclearn.calendarhelper.infrastructure.feishu.context.LarkContextHolder;
 import com.arclearn.calendarhelper.web.controller.feishu.CalendarController;
 import com.arclearn.calendarhelper.web.controller.feishu.ScheduleControllor;
-import com.lark.oapi.Client;
-import com.lark.oapi.service.calendar.v4.model.CalendarEvent;
-import com.lark.oapi.service.calendar.v4.model.ListCalendarEventReq;
-import com.lark.oapi.service.calendar.v4.model.ListCalendarEventResp;
+import com.arclearn.calendarhelper.web.service.UserTokenService;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import dev.langchain4j.agent.tool.P;
 import dev.langchain4j.agent.tool.Tool;
 import lombok.RequiredArgsConstructor;
@@ -16,6 +17,8 @@ import org.springframework.stereotype.Component;
 
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.List;
 
 
 /**
@@ -33,37 +36,76 @@ public class FeishuCalendarTool{
     @Autowired
     private CalendarController calendarService;
 
+    @Autowired
+    private UserTokenService userTokenService;
 
+    private final ObjectMapper objectMapper = new ObjectMapper();
+
+    private final CalendarActionProvider actionProvider;
+
+
+    /**
+     *
+     * @param date
+     * @return
+     * @throws Exception
+     */
     @Tool("查询指定日期的日历日程列表。如果不指定日期，则查询今天的日程。")
-    public String listEvents(@P("查询日期，格式：YYYY-MM-DD") String date) throws Exception {
+    public List<CalendarEventDTO> listEvents(@P("查询日期，格式：YYYY-MM-DD") String date) throws Exception {
         // 1. 实体填充：从 LLM 提取的内容 (date) 转换为 Service 需要的格式
         long startTs = LocalDate.parse(date).atStartOfDay(ZoneId.of("Asia/Shanghai")).toEpochSecond();
         long endTs = LocalDate.parse(date).plusDays(1).atStartOfDay(ZoneId.of("Asia/Shanghai")).toEpochSecond();
 
-        // 2. 环境参数填充：从上下文自动获取 OpenId
+        // 2. 环境参数填充：从上下文自动获取 OpenId 进而查询token 以获取calendarId
         String openId = LarkContextHolder.getOpenId();
-        String calendarId = calendarService.queryCalendarIdByOpenId();
+        String userAccessToken =  userTokenService.getValidAccessToken(openId);
+        String calendarId = calendarService.queryCalendarIdByOpenId(userAccessToken);
 
-        log.info("Agent 触发工具：正在调用现有 Service 查询用户 {} 在 {} 的日程", openId, date);
+        log.info("Agent 触发工具：正在调用现有 Service 查询用户 {} 日历 {} 在 {} 的日程", openId, calendarId, date);
 
         try {
             // 3. 直接调用你已有的 Service 方法
-            // 这里的参数完全对齐你刚才展示的 getScheduleList 定义
             String jsonResult = scheduleService.getScheduleListForRobot(
+                    userAccessToken,
                     calendarId,         // calendarId: 传入当前用户的 openId
                     String.valueOf(startTs),
                     String.valueOf(endTs)
             );
 
+            JsonNode root = objectMapper.readTree(jsonResult);
+            JsonNode items = root.path("items");
+
+            List<CalendarEventDTO> results = new ArrayList<>();
+            if (items.isArray()) {
+                for (JsonNode item : items) {
+                    // 3. JSON 转 DTO (语义化转换)
+                    CalendarEventDTO dto = CalendarEventDTO.fromJsonNode(item);
+
+                    // 4. 策略注入 (能力与决策)
+                    dto.setAvailableActions(actionProvider.getAvailableActions(item));
+                    dto.setInsight(actionProvider.getInsight(item));
+
+                    results.add(dto);
+                }
+            }
             // 4. (可选) 结果脱敏或简化
             // 如果 Service 返回的 JSON 太大，可以在这里简单解析后只返回 summary 给 AI
-            return jsonResult;
+            return results;
 
         } catch (Exception e) {
             log.error("调用 Service 查询日程失败", e);
-            return "抱歉，日历服务暂时不可用。";
+            return List.of();
         }
     }
+
+//    /**
+//     *
+//     * @return
+//     */
+//    @Tool("在飞书日历中创建一个新日程。")
+//    public String createEvent() {
+//
+//    }
 
 
     @Tool("在飞书日历中创建一个新日程。")
