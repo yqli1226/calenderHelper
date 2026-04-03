@@ -1,23 +1,28 @@
 # ======================================================================================================================
-# 核心应用配置
+# 核心应用配置（敏感项使用占位；本地真实值见 application-local.properties，勿提交）
+# 环境变量映射见 docs/配置与占位说明.md
 # ======================================================================================================================
 spring:
   application:
       name: calendarHelper
+  # 默认排除 Rabbit 自动配置，避免无 Broker 时启动连 localhost:5672。启用归档时删除本段 exclude，并配置 rabbitmq + app.agent-memory.mq.enabled=true（见 docs/01.1agent记忆持久化实现.md）
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
   # JWT核心配置
   jwt:
-    secret-key: "R7$pG2xQ@5fM9zK8#dE4!aH6^jL1%vT3"
-    access-token-expire: 1800000
-    refresh-token-expire: 604800000
+    secret-key: ${JWT_SECRET_KEY:}
+    access-token-expire: ${JWT_ACCESS_TOKEN_EXPIRE:1800000}
+    refresh-token-expire: ${JWT_REFRESH_TOKEN_EXPIRE:604800000}
     token-prefix: "Bearer "
     header: "Authorization"
 
   # Redis配置
   data:
     redis:
-      host: 127.0.0.1
-      port: 6379
-      password:
+      host: ${SPRING_DATA_REDIS_HOST:127.0.0.1}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+      password: ${SPRING_DATA_REDIS_PASSWORD:}
       timeout: 3000
       lettuce:
         pool:
@@ -26,26 +31,26 @@ spring:
           min-idle: 2
           max-wait: -1
 
-  # MySQL
+  # MySQL（启用 JDBC 自动配置后生效）
   datasource:
-    driver-class-name:
-    url:
-      username: root
-      password:
+    driver-class-name: ${SPRING_DATASOURCE_DRIVER_CLASS_NAME:}
+    url: ${SPRING_DATASOURCE_URL:}
+    username: ${SPRING_DATASOURCE_USERNAME:}
+    password: ${SPRING_DATASOURCE_PASSWORD:}
   # =====================================================================================================================
   # 飞书应用配置
   # =====================================================================================================================
   feishu:
-    client-id: "cli_a8654a6ab138500e"  # 飞书应用 Client ID
-    client-secret: "RUdihiVhtXa9BM3gHiIrwNi6Vyi56PJn" # 飞书应用 Client Secret
-    app-id: "cli_a8654a6ab138500e" # 飞书应用 App ID
-    app-secret: "RUdihiVhtXa9BM3gHiIrwNi6Vyi56PJn" # 飞书应用 App Secret
-    # redirect-uri: "https://your-domain.com/feishu/auth/callback" # 回调地址 飞书配置
-    # redirect-uri: "https://open.feishu.cn/api-explorer/loading" # 回调地址 飞书配置
-    redirect-uri: "http://localhost:8080/feishu/auth/callback" # 回调地址 飞书配置
-    auth-url: "https://accounts.feishu.cn/open-apis/authen/v1/authorize" # 免登录授权页
-    token-url: "https://open.feishu.cn/open-apis/authen/v2/oauth/token" # 兑换 Token 接口
-    user-info-url: "https://open.feishu.cn/open-apis/authen/v1/user_info" # 获取用户信息接口
+    base-url: ${FEISHU_BASE_URL:http://localhost:8080}
+
+    client-id: ${FEISHU_CLIENT_ID:}
+    client-secret: ${FEISHU_CLIENT_SECRET:}
+    app-id: ${FEISHU_APP_ID:}
+    app-secret: ${FEISHU_APP_SECRET:}
+    redirect-uri: "${spring.feishu.base-url}/feishu/auth/callback"
+    auth-url: "https://accounts.feishu.cn/open-apis/authen/v1/authorize"
+    token-url: "https://open.feishu.cn/open-apis/authen/v2/oauth/token"
+    user-info-url: "https://open.feishu.cn/open-apis/authen/v1/user_info"
 
     # 这是全量的用户权限，如果需要限制用户权限请缩小scope范围
     # 其中offline_access是返回refreshToken的必要权限
@@ -65,6 +70,28 @@ spring:
       contact:user.id:readonly
       offline_access
 
+  # 启用归档时请在去掉 amqp 的 autoconfigure.exclude 后使用下列配置（可用环境变量覆盖）
+  rabbitmq:
+    host: ${SPRING_RABBITMQ_HOST:127.0.0.1}
+    port: ${SPRING_RABBITMQ_PORT:5672}
+    username: ${SPRING_RABBITMQ_USERNAME:guest}
+    password: ${SPRING_RABBITMQ_PASSWORD:guest}
+
+
+# ======================================================================================================================
+# Agent 会话记忆（Redis，键前缀见 docs/Redis键前缀管理.md）
+# 归档与 MQ 见 docs/01.1agent记忆持久化实现.md
+# =====================================================================================================================
+app:
+  chat-memory:
+    max-messages: ${APP_CHAT_MEMORY_MAX_MESSAGES:10}
+    ttl-hours: ${APP_CHAT_MEMORY_TTL_HOURS:24}
+  agent-memory:
+    mq:
+      enabled: ${APP_AGENT_MEMORY_MQ_ENABLED:false}
+      exchange: agent.memory.direct
+      queue: agent.chat.memory.archive
+      routing-key: agent.chat.memory.archive
 
 # ======================================================================================================================
 # LangChain4j配置
@@ -72,14 +99,14 @@ spring:
 langchain4j:
   open-ai:
     chat-model:
-      api-key: ${DEEPSEEK_API_KEY:sk-0b2e952f0ce243248b58103e451348d4}
+      api-key: ${DEEPSEEK_API_KEY:}
       base-url: https://api.deepseek.com
       model-name: deepseek-chat
       temperature: 0.7
       log-reesponses: true
       log-requests: true
 
-# =====================================================================================================================
+# ======================================================================================================================
 # mybatis plus
 # =====================================================================================================================
 mybatis-plus:

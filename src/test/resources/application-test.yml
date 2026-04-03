@@ -1,8 +1,47 @@
-# 补充飞书相关配置（测试环境可使用飞书官方测试地址或本地模拟地址）
-feishu:
-  # 缺失的核心配置项（飞书用户信息接口，参考飞书官方文档的真实地址）
-  user-info-url: https://open.feishu.cn/open-apis/contact/v3/users/me
-  # 同时补充其他可能缺失的飞书配置（避免后续再报类似错误）
-  app-id: test-app-id  # 测试用假ID，无需真实值（若仅测试Bean初始化）
-  app-secret: test-app-secret  # 测试用假Secret
-  access-token-url: https://open.feishu.cn/open-apis/auth/v3/tenant_access_token/internal  # 飞书token接口
+# 测试 Profile：供 @ActiveProfiles("test") 使用，不包含真实密钥
+spring:
+  autoconfigure:
+    exclude:
+      - org.springframework.boot.autoconfigure.amqp.RabbitAutoConfiguration
+  jwt:
+    secret-key: "test-jwt-secret-key-at-least-32-chars-long-for-context"
+    access-token-expire: 1800000
+    refresh-token-expire: 604800000
+    token-prefix: "Bearer "
+    header: "Authorization"
+  data:
+    redis:
+      host: 127.0.0.1
+      port: 6379
+      password:
+  feishu:
+    base-url: http://localhost:8080
+    client-id: test-feishu-client-id
+    client-secret: test-feishu-client-secret
+    app-id: test-feishu-app-id
+    app-secret: test-feishu-app-secret
+    redirect-uri: http://localhost:8080/feishu/auth/callback
+    auth-url: https://accounts.feishu.cn/open-apis/authen/v1/authorize
+    token-url: https://open.feishu.cn/open-apis/authen/v2/oauth/token
+    user-info-url: https://open.feishu.cn/open-apis/authen/v1/user_info
+    scope: |-
+      calendar:calendar
+      offline_access
+
+app:
+  chat-memory:
+    max-messages: 10
+    ttl-hours: 24
+  agent-memory:
+    mq:
+      enabled: false
+
+langchain4j:
+  open-ai:
+    chat-model:
+      api-key: test-dummy-deepseek-api-key
+      base-url: https://api.deepseek.com
+      model-name: deepseek-chat
+      temperature: 0.7
+      log-reesponses: false
+      log-requests: false

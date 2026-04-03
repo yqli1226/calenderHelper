@@ -4,11 +4,14 @@ package com.arclearn.calendarhelper.web.controller.feishu;
 import cn.hutool.core.collection.CollectionUtil;
 import cn.hutool.core.util.ArrayUtil;
 import cn.hutool.core.util.StrUtil;
+import com.arclearn.calendarhelper.application.calendar.CalendarApplicationService;
+import com.arclearn.calendarhelper.application.calendar.CalendarQueryException;
 import com.arclearn.calendarhelper.common.config.FeishuWebConfig;
 import com.arclearn.calendarhelper.web.entity.feishu.CreateCalendarEventRequest;
 import com.google.gson.JsonParser;
 import com.lark.oapi.core.request.RequestOptions;
 import com.lark.oapi.core.utils.Jsons;
+import com.lark.oapi.service.calendar.v4.model.ListCalendarEventResp;
 import com.lark.oapi.service.calendar.v4.model.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -29,6 +32,9 @@ import java.util.List;
 public class ScheduleControllor {
     @Resource
     private FeishuWebConfig feishuWebConfig;
+
+    @Resource
+    private CalendarApplicationService calendarApplicationService;
 //
 //    curl -X 'POST' \
 //            'http://localhost:8080/schedule/createSchedule?eventId=xxxxxxxxx_0&userIdType=open_id&calendarId=feishu.cn_7Cgoj6iMqQhgXDFC5Vza5e%40group.calendar.feishu.cn&userAccessToken=u-fnM5pkGpZ1lqrtGtOh3zohh5k_wkk0oprgw0h58w23kt&needNotification=false' \
@@ -213,34 +219,16 @@ public class ScheduleControllor {
         }
     }
 //    http://localhost:8080/schedule/deleteSchedule?eventId=c1b885ac-1b34-44f0-8fe8-d8013d02f16f_0&calendarId=feishu.cn_7Cgoj6iMqQhgXDFC5Vza5e%40group.calendar.feishu.cn&userAccessToken=u-fnM5pkGpZ1lqrtGtOh3zohh5k_wkk0oprgw0h58w23kt&needNotification=false
-    @Operation(summary = "删除日程", description = "删除日程")
+    @Operation(summary = "删除日程", description = "删除日程（委托 CalendarApplicationService，与 Agent Tool 同源逻辑）")
     public String deleteSchedule(@Parameter(description = "日程 ID", example = "xxxxxxxxx_0") @RequestParam String eventId,
                                  @Parameter(description = "日历 ID", example = "feishu.cn_xxxxxxxxxx@group.calendar.feishu.cn") @RequestParam String calendarId,
                                  @Parameter(description = "用户token", example = "t-g1044qeGEDXTB6NDJOGV4JQCYDGHRBARFTGT123") @RequestParam String userAccessToken,
                                  @Parameter(description = "通知", example = "删除日程是否给日程参与人发送 Bot 通知") @RequestParam Boolean needNotification) {
-        // 创建请求对象
-        DeleteCalendarEventReq req = DeleteCalendarEventReq.newBuilder()
-                .calendarId(calendarId)
-                .eventId(eventId)
-                .needNotification(needNotification.toString())
-                .build();
-        // 发起请求
-        DeleteCalendarEventResp resp = null;
         try {
-             resp = feishuWebConfig.getClient().calendar().v4().calendarEvent().delete(req, RequestOptions.newBuilder()
-                    .userAccessToken(userAccessToken)
-                    .build());
-        } catch (Exception e) {
-            throw new RuntimeException(e);
-        }
-        // 处理服务端错误
-        if(!resp.success()) {
-            System.out.println(String.format("code:%s,msg:%s,reqId:%s, resp:%s",
-                    resp.getCode(), resp.getMsg(), resp.getRequestId(), Jsons.createGSON(true, false).toJson(JsonParser.parseString(new String(resp.getRawResponse().getBody(), StandardCharsets.UTF_8)))));
-            return Jsons.DEFAULT.toJson(resp.getData());
-        }else {
-            System.out.println(Jsons.DEFAULT.toJson(resp.getData()));
-            return "成功";
+            return calendarApplicationService.deleteCalendarEventWithUserToken(
+                    userAccessToken, calendarId, eventId, needNotification);
+        } catch (CalendarQueryException e) {
+            throw new RuntimeException(e.getMessage(), e);
         }
     }
 //    http://localhost:8080/schedule/getScheduleList?userAccessToken=u-fnM5pkGpZ1lqrtGtOh3zohh5k_wkk0oprgw0h58w23kt&calendarId=feishu.cn_7Cgoj6iMqQhgXDFC5Vza5e%40group.calendar.feishu.cn&startTime=1761926400&endTime=1764431999&pageSize=50&userIdType=open_id
@@ -255,39 +243,31 @@ public class ScheduleControllor {
                                       "                                      \"union_id：标识一个用户在某个应用开发商下的身份。同一用户在同一开发商下的应用中的 Union ID 是相同的，在不同开发商下的应用中的 Union ID 是不同的。通过 Union ID，应用开发商可以把同个用户在多个应用中的身份关联起来。\\n\" +\n" +
                                       "                                      \"user_id：标识一个用户在某个租户内的身份。同一个用户在租户 A 和租户 B 内的 User ID 是不同的。在同一个租户内，一个用户的 User ID 在所有应用（包括商店应用）中都保持一致。User ID 主要用于在不同的应用间打通用户数据。",  example= "open_id") @RequestParam String userIdType) {
         // 创建请求对象
-        ListCalendarEventReq.Builder builder = ListCalendarEventReq.newBuilder()
-                .calendarId(calendarId)
-                .pageSize(pageSize)
-                .startTime(startTime)
-                .endTime(endTime)
-                .userIdType(userIdType);
-        if (StrUtil.isNotBlank(pageToken)) {
-            builder.pageToken(pageToken);
-        }
-        ListCalendarEventReq req = builder.build();
-        // 发起请求
-        ListCalendarEventResp resp = null;
         try {
-            resp = feishuWebConfig.getClient().calendar().v4().calendarEvent().list(req, RequestOptions.newBuilder()
-                    .userAccessToken(userAccessToken)
-                    .build());
+            ListCalendarEventResp resp = calendarApplicationService.listCalendarEvents(
+                    userAccessToken, calendarId, startTime, endTime, pageToken, pageSize, userIdType);
+            if (!resp.success()) {
+                System.out.println(String.format("code:%s,msg:%s,reqId:%s, resp:%s",
+                        resp.getCode(), resp.getMsg(), resp.getRequestId(), Jsons.createGSON(true, false).toJson(JsonParser.parseString(new String(resp.getRawResponse().getBody(), StandardCharsets.UTF_8)))));
+                return Jsons.DEFAULT.toJson(resp.getData());
+            }
+            return Jsons.DEFAULT.toJson(resp.getData());
         } catch (Exception e) {
             throw new RuntimeException(e);
-        }
-        // 处理服务端错误
-        if(!resp.success()) {
-            System.out.println(String.format("code:%s,msg:%s,reqId:%s, resp:%s",
-                    resp.getCode(), resp.getMsg(), resp.getRequestId(), Jsons.createGSON(true, false).toJson(JsonParser.parseString(new String(resp.getRawResponse().getBody(), StandardCharsets.UTF_8)))));
-            return Jsons.DEFAULT.toJson(resp.getData());
-        }else {
-//            System.out.println(Jsons.DEFAULT.toJson(resp.getData()));
-            return Jsons.DEFAULT.toJson(resp.getData());
         }
     }
 
     public String getScheduleListForRobot(String userAccessToken, String calendarId, String startTime, String endTime) {
-        // 内部调用原有的复杂方法，填入默认值
-        return this.getScheduleList(userAccessToken, calendarId, startTime, endTime, null, 50, "open_id");
+        try {
+            ListCalendarEventResp resp = calendarApplicationService.listCalendarEventsForRobot(
+                    userAccessToken, calendarId, startTime, endTime);
+            if (!resp.success()) {
+                return Jsons.DEFAULT.toJson(resp.getData());
+            }
+            return Jsons.DEFAULT.toJson(resp.getData());
+        } catch (Exception e) {
+            throw new RuntimeException(e);
+        }
     }
 
 

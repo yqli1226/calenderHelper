@@ -32,5 +32,8 @@ build/
 ### 配置项信息 ###
 src/main/resources/application-local.properties
 
+### 文档 ###
+docs/**
+更新日志README.md
 ### VS Code ###
 .vscode/

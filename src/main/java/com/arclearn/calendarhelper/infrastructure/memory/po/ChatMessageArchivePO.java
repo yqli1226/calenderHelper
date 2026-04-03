@@ -7,6 +7,11 @@ import lombok.Data;
 
 import java.time.LocalDateTime;
 
+/**
+ * 与表 {@code chat_message_archive} 对应；建表脚本见 {@code src/main/resources/sql/chat_message_archive.sql}。
+ * <p>
+ * 写入路径：MQ 消费者 {@link com.arclearn.calendarhelper.infrastructure.agentmemory.ChatMemoryArchiveListener}。
+ */
 @Data
 @TableName("chat_message_archive")
 public class ChatMessageArchivePO {

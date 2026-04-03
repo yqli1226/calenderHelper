@@ -1,7 +1,9 @@
 package com.arclearn.calendarhelper.infrastructure.feishu;
 
+import com.arclearn.calendarhelper.application.calendar.CalendarQueryException;
 import com.arclearn.calendarhelper.core.agent.CalendarAgent;
 import com.arclearn.calendarhelper.infrastructure.feishu.context.LarkContextHolder;
+import com.arclearn.calendarhelper.web.service.UserTokenService;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import com.lark.oapi.Client;
@@ -27,6 +29,8 @@ public class FeishuMessageHandler {
 
     private final CalendarAgent calendarAgent;
     private final Client larkApiClient;
+    private final FeishuUserInteractionHandler feishuUserInteractionHandler;
+    private final UserTokenService userTokenService;
     private final Gson gson = new Gson();
 
     // 简单内存去重（生产环境建议用 Redis）
@@ -58,12 +62,36 @@ public class FeishuMessageHandler {
         // 2. 调用 Agent 大脑
         String aiReply;
         try {
+            // 先做一次令牌可用性校验：若 Redis 清空/refresh 失效，直接触发授权引导卡片
+            userTokenService.getValidAccessToken(openId);
             LarkContextHolder.setOpenId(openId);
             Result<String> agentResult = calendarAgent.chat(openId, userInput, LocalDateTime.now().toString());
             aiReply = agentResult.content();
+        } catch (CalendarQueryException e) {
+            log.warn("日历工具业务提示: {}", e.getMessage());
+            if (needReAuth(e.getMessage())) {
+                feishuUserInteractionHandler.sendActivationCard(openId);
+                aiReply = "检测到您的飞书授权已失效，已为您推送【立即激活】授权卡片，请点击完成授权后继续。";
+            } else {
+                aiReply = e.getMessage();
+            }
         } catch (Exception e) {
-            log.error("Agent 处理失败", e);
-            aiReply = "AI 助手暂时不可用，请稍后再试。";
+            Throwable cause = e.getCause();
+            if (cause instanceof CalendarQueryException) {
+                String msg = cause.getMessage();
+                if (needReAuth(msg)) {
+                    feishuUserInteractionHandler.sendActivationCard(openId);
+                    aiReply = "检测到您的飞书授权已失效，已为您推送【立即激活】授权卡片，请点击完成授权后继续。";
+                } else {
+                    aiReply = msg;
+                }
+            } else if (needReAuth(e.getMessage())) {
+                feishuUserInteractionHandler.sendActivationCard(openId);
+                aiReply = "检测到您的飞书授权已失效，已为您推送【立即激活】授权卡片，请点击完成授权后继续。";
+            } else {
+                log.error("Agent 处理失败", e);
+                aiReply = "AI 助手暂时不可用，请稍后再试。";
+            }
         } finally {
             LarkContextHolder.clear();
         }
@@ -142,6 +170,22 @@ public class FeishuMessageHandler {
                 .replace("\n", "\\n")
                 .replace("\r", "\\r")
                 .replace("\t", "\\t");
+    }
+
+    /**
+     * 判断异常信息是否属于「需要重新授权」场景。
+     *
+     * @param message 异常文案
+     * @return true 表示应触发授权引导
+     */
+    private boolean needReAuth(String message) {
+        if (message == null || message.isBlank()) {
+            return false;
+        }
+        return message.contains("重新进行飞书授权")
+                || message.contains("先完成授权")
+                || message.contains("登录状态已过期")
+                || message.contains("上下文缺失");
     }
 
 

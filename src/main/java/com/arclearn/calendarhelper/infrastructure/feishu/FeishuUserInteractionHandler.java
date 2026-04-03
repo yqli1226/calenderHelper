@@ -13,7 +13,15 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.nio.charset.StandardCharsets;
+import java.net.URLEncoder;
 
+/**
+ * 飞书用户交互处理器。
+ * <p>
+ * 主要逻辑：向用户单聊推送授权引导卡片，并在按钮中提供授权入口。
+ * 异常处理：发送失败时仅记录日志，不阻塞主消息处理链路。
+ * </p>
+ */
 @Component
 @Slf4j
 public class FeishuUserInteractionHandler {
@@ -26,13 +34,18 @@ public class FeishuUserInteractionHandler {
     @Value("${spring.feishu.redirect-uri}")
     private String redirectUri;
 
+    @Value("${spring.feishu.base-url}")
+    private String feishuBaseUrl;
+
     /**
-     * 推送授权引导卡片（激活服务）
+     * 推送授权引导卡片（激活服务）。
+     *
+     * @param openId 飞书用户 open_id，用于定向发送卡片并作为 state 透传
      */
     public void sendActivationCard(String openId) {
         try {
             // 1. 构建授权引导交互卡片的JSON（应用授权卡片）
-            String cardJson = buildActivationCardJson();
+            String cardJson = buildActivationCardJson(openId);
 
             // 2. 构造发送消息的请求参数
             CreateMessageReq req = CreateMessageReq.newBuilder()
@@ -68,9 +81,13 @@ public class FeishuUserInteractionHandler {
     /**
      * 构建授权引导卡片的JSON结构（可根据你的需求自定义）
      * 示例：包含标题、描述、授权按钮（跳转授权页/触发回调）
+     *
+     * @param openId 用户 open_id，用作授权 state，便于回调追踪来源会话
+     * @return 飞书交互卡片 JSON 字符串
      */
-    private String buildActivationCardJson() {
-//        String authUrl = redirectUri + "?appId=" + appId;
+    private String buildActivationCardJson(String openId) {
+        String authUrl = feishuBaseUrl + "/feishu/auth/auto-auth?state="
+                + URLEncoder.encode(openId == null ? "" : openId, StandardCharsets.UTF_8);
         // 卡片JSON模板（飞书交互卡片标准格式）
         return """
                 {
@@ -135,10 +152,10 @@ public class FeishuUserInteractionHandler {
                                                 "behaviors": [
                                                     {
                                                         "type": "open_url",
-                                                        "default_url": "http://localhost:8080/feishu/auth/auto-auth",
-                                                        "pc_url": "",
-                                                        "ios_url": "",
-                                                        "android_url": ""
+                                                        "default_url": "%s",
+                                                        "pc_url": "%s",
+                                                        "ios_url": "%s",
+                                                        "android_url": "%s"
                                                     }
                                                 ]
                                             },
@@ -172,7 +189,7 @@ public class FeishuUserInteractionHandler {
                         "template": "blue"
                     }
                 }
-                """;
+                """.formatted(authUrl, authUrl, authUrl, authUrl);
     }
 
 

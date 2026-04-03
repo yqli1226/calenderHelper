@@ -22,9 +22,11 @@ public class WebMvcConfig implements WebMvcConfigurer {
         registry.addInterceptor(jwtInterceptor)
                 .addPathPatterns("/**") // 拦截所有接口
                 .excludePathPatterns( // 放行以下接口（无需 JWT）
+                        "/feishu/auth/**",
                         "/feishu/auth/auto-auth",  // 飞书授权引导
                         "/feishu/auth/callback",   // 飞书授权回调
                         "/feishu/auth/refresh-jwt",// 刷新 JWT
+                        "/feishu/webhook/calendar/**", // 飞书事件订阅回调（无 JWT）
                         "/error"                   // 错误页
                 );
     }
