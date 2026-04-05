@@ -2,7 +2,7 @@ name: Feishu-Bot-Deploy
 
 on:
   push:
-    branches: [ "master" ] # 只有推送到 main 分支时才触发部署
+    branches: [ "master" ] # 只有推送到此处列出的分支时才触发部署（如改用 main 请同步修改）
 
 jobs:
   build-and-deploy:
@@ -39,7 +39,8 @@ jobs:
           docker build -t ccr.ccs.tencentyun.com/arclearn/calendar-helper:latest .
           docker push ccr.ccs.tencentyun.com/arclearn/calendar-helper:latest
 
-      # 6. SSH 登录服务器执行部署命令
+      # 6. SSH：Docker Compose 部署（redis + mysql + calendar-helper）
+      #     服务器需先准备：/opt/calendar-helper（git clone 本仓库）、.env（见 compose.env.example）
       - name: Deploy to Tencent Cloud
         uses: appleboy/ssh-action@v0.1.10
         with:
@@ -47,16 +48,14 @@ jobs:
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
-            # 应用环境变量：在服务器维护 /root/.env（键名见 docs/env/.env，勿提交真实密钥）
-            test -f /root/.env || { echo "缺少 /root/.env，请先放置 env 文件"; exit 1; }
-            # 停止并删除旧容器
-            docker stop calendar-helper || true
-            docker rm calendar-helper || true
-            # 拉取新镜像并运行
-            docker pull ccr.ccs.tencentyun.com/arclearn/calendar-helper:latest
-            docker run -d --name calendar-helper \
-              -p 8080:8080 \
-              --env-file /root/.env \
-              -v /etc/localtime:/etc/localtime:ro \
-              --restart always \
-              ccr.ccs.tencentyun.com/arclearn/calendar-helper:latest
+            set -e
+            DEPLOY_DIR=/opt/calendar-helper
+            cd "$DEPLOY_DIR" || { echo "缺少目录 $DEPLOY_DIR，请先 clone 本仓库，见 deploy/COMPOSE-后续步骤.md"; exit 1; }
+            test -f docker-compose.yml || { echo "缺少 docker-compose.yml"; exit 1; }
+            test -f .env || { echo "缺少 $DEPLOY_DIR/.env，请 cp compose.env.example .env 并填写"; exit 1; }
+            # 迁移：关闭旧版单容器应用
+            docker stop calendar-helper 2>/dev/null || true
+            docker rm calendar-helper 2>/dev/null || true
+            if [ -d .git ]; then git pull --ff-only origin master || git pull --ff-only; fi
+            docker compose pull calendar-helper
+            docker compose up -d --remove-orphans

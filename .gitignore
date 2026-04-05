@@ -31,6 +31,8 @@ build/
 
 ### 配置项信息 ###
 src/main/resources/application-local.properties
+# Docker Compose 部署目录下的机密（仓库根若误建 .env 也不提交）
+.env
 
 ### 文档 ###
 docs/**
