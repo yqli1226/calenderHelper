@@ -83,9 +83,32 @@ spring:
 # 归档与 MQ 见 docs/01.1agent记忆持久化实现.md
 # =====================================================================================================================
 app:
+  # ReAct：期望的工具步数上限（升级 LangChain4j 后可接线；0.36.x 内部硬编码 100）
+  react:
+    max-sequential-tool-invocations: ${APP_REACT_MAX_SEQUENTIAL_TOOL_INVOCATIONS:15}
+    # delete/update 先查后写白名单（仅 IM 链路在 AgentTraceContextHolder 开启时生效）
+    write-guard-enabled: ${APP_REACT_WRITE_GUARD_ENABLED:true}
+    # 工具链工作区 Redis 快照 TTL（小时），键见 docs/Redis键前缀管理.md
+    trace-ttl-hours: ${APP_REACT_TRACE_TTL_HOURS:24}
+  # 飞书 IM 异步线程池（长连接回调内需尽快返回，Agent 在此执行）
+  feishu-im:
+    async:
+      core-pool-size: ${APP_FEISHU_IM_ASYNC_CORE_POOL_SIZE:2}
+      max-pool-size: ${APP_FEISHU_IM_ASYNC_MAX_POOL_SIZE:8}
+      queue-capacity: ${APP_FEISHU_IM_ASYNC_QUEUE_CAPACITY:200}
+      thread-name-prefix: ${APP_FEISHU_IM_ASYNC_THREAD_PREFIX:feishu-im-}
+    # IM 等待期体验：typing / 首包附和 / 工具进度（不改变 Agent 最终回复逻辑）
+    ux:
+      typing-enabled: ${APP_FEISHU_IM_UX_TYPING_ENABLED:true}
+      typing-renewal-seconds: ${APP_FEISHU_IM_UX_TYPING_RENEWAL_SECONDS:8}
+      processing-ack-enabled: ${APP_FEISHU_IM_UX_PROCESSING_ACK_ENABLED:false}
+      processing-ack-text: ${APP_FEISHU_IM_UX_PROCESSING_ACK_TEXT:已收到，正在处理您的请求…}
+      tool-progress-enabled: ${APP_FEISHU_IM_UX_TOOL_PROGRESS_ENABLED:true}
   chat-memory:
     max-messages: ${APP_CHAT_MEMORY_MAX_MESSAGES:10}
     ttl-hours: ${APP_CHAT_MEMORY_TTL_HOURS:24}
+    # 持久化到 Redis/归档前剔除 ToolExecutionResult 与仅工具调用的 AiMessage；全链见 calendar:wm:trace:*
+    compact-tool-messages: ${APP_CHAT_MEMORY_COMPACT_TOOL_MESSAGES:true}
   agent-memory:
     mq:
       enabled: ${APP_AGENT_MEMORY_MQ_ENABLED:false}
@@ -103,8 +126,10 @@ langchain4j:
       base-url: https://api.deepseek.com
       model-name: deepseek-chat
       temperature: 0.7
-      log-reesponses: true
-      log-requests: true
+      # HTTP 超时，需小于飞书事件处理预算并留出队列等待时间；可用 45s、PT45S 等形式（视 starter 绑定而定）
+      timeout: ${LANGCHAIN4J_OPENAI_CHAT_TIMEOUT:45s}
+      log-responses: ${LANGCHAIN4J_OPENAI_CHAT_LOG_RESPONSES:true}
+      log-requests: ${LANGCHAIN4J_OPENAI_CHAT_LOG_REQUESTS:true}
 
 # ======================================================================================================================
 # mybatis plus

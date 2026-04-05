@@ -19,6 +19,11 @@ public enum RedisPrefixEnum {
      */
     CALENDAR_WM_SESSION("calendar:wm:session:"),
 
+    /**
+     * ReAct 单条 IM 消息的工具链工作区快照（JSON），后缀为 {@code open_id:message_id}。
+     */
+    CALENDAR_WM_TRACE("calendar:wm:trace:"),
+
     /** 授权巡检等短时互斥锁 */
     CALENDAR_AUTH_CHECK_LOCK("calendar:auth_check:lock:");
 

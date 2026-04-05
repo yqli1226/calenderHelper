@@ -47,6 +47,8 @@ jobs:
           username: root
           key: ${{ secrets.SSH_PRIVATE_KEY }}
           script: |
+            # 应用环境变量：在服务器维护 /root/.env（键名见 docs/env/.env，勿提交真实密钥）
+            test -f /root/.env || { echo "缺少 /root/.env，请先放置 env 文件"; exit 1; }
             # 停止并删除旧容器
             docker stop calendar-helper || true
             docker rm calendar-helper || true
@@ -54,6 +56,7 @@ jobs:
             docker pull ccr.ccs.tencentyun.com/arclearn/calendar-helper:latest
             docker run -d --name calendar-helper \
               -p 8080:8080 \
+              --env-file /root/.env \
               -v /etc/localtime:/etc/localtime:ro \
               --restart always \
               ccr.ccs.tencentyun.com/arclearn/calendar-helper:latest
