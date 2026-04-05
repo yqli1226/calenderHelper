@@ -2,7 +2,7 @@ name: Feishu-Bot-Deploy
 
 on:
   push:
-    branches: [ "main" ] # 只有推送到 main 分支时才触发部署
+    branches: [ "master" ] # 只有推送到 main 分支时才触发部署
 
 jobs:
   build-and-deploy:
