@@ -1,0 +1,59 @@
+# calendarHelper：应用 + Redis + MySQL（Compose 栈）
+# 服务器部署目录建议：/opt/calendar-helper（与 .github/workflows/deploy.yml 一致）
+# 使用：复制 compose.env.example 为 .env 并填写机密后执行 docker compose up -d
+# 说明：deploy/COMPOSE-后续步骤.md
+
+name: calendar-stack
+
+services:
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: redis-server --appendonly yes
+    volumes:
+      - redis-data:/data
+
+  mysql:
+    image: mysql:8.0
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      # 使用容器内 MYSQL_ROOT_PASSWORD（$$ 转义）；避免主机 .env 中密码特殊字符干扰 compose 解析
+      test: [ "CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -uroot -p\"$$MYSQL_ROOT_PASSWORD\" || exit 1" ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s
+
+  calendar-helper:
+    image: ccr.ccs.tencentyun.com/arclearn/calendar-helper:latest
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      # 覆盖 .env 中可能错误的 127.0.0.1；与栈内服务名 redis / mysql 对齐
+      SPRING_DATA_REDIS_HOST: redis
+      SPRING_DATA_REDIS_PORT: "6379"
+      SPRING_DATASOURCE_DRIVER_CLASS_NAME: com.mysql.cj.jdbc.Driver
+      SPRING_DATASOURCE_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?useSSL=false&allowPublicKeyRetrieval=true&characterEncoding=utf8&serverTimezone=Asia/Shanghai
+      SPRING_DATASOURCE_USERNAME: ${MYSQL_USER}
+      SPRING_DATASOURCE_PASSWORD: ${MYSQL_PASSWORD}
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - /etc/localtime:/etc/localtime:ro
+
+volumes:
+  redis-data:
+  mysql-data:

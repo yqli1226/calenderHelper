@@ -1,0 +1,22 @@
+- 在根目录维护"更新日志README.md" 包括主要功能、更新内容、更新时间等
+例如："""
+    # 更新日志
+    ## 2026-03-31
+    - 新增功能：通过授权码交换访问令牌
+    - 新增功能：通过授权码交换访问令牌
+"""
+
+- 要维护注解javadoc 包括主要逻辑 参数、返回值、异常内容处理（如果有的话） 
+例如："""
+    /**
+     * 通过授权码交换访问令牌
+     * @param authCode 授权码
+     * @return TokenInfo 包含访问令牌、刷新令牌和过期时间的令牌信息对象
+     * @throws Exception 当令牌交换失败时抛出异常，包含错误信息
+     */
+    public TokenInfo exchangeTokenByCode (String authCode) throws Exception 
+"""
+
+- 方法要写注解javadoc 包括主要逻辑 参数、返回值、异常内容处理（如果有的话） 
+
+- 类要写注解javadoc 包括主要逻辑 异常内容处理（如果有的话） 
