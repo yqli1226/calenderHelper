@@ -1,5 +1,7 @@
 package com.arclearn.calendarhelper.web.service.feishu;
 
+import com.arclearn.calendarhelper.application.calendar.CalendarApplicationService;
+import com.arclearn.calendarhelper.application.calendar.CalendarQueryException;
 import com.arclearn.calendarhelper.common.config.FeishuWebConfig;
 import com.arclearn.calendarhelper.web.entity.feishu.CreatedCalenderReq;
 import com.google.gson.JsonParser;
@@ -22,6 +24,9 @@ public class CalendarService {
     // 构建client
     @Resource
     private FeishuWebConfig feishuWebConfig;
+
+    @Resource
+    private CalendarApplicationService calendarApplicationService;
 
     @Operation(summary = "创建共享日历", description = "创建共享日历")
     public String createdCalender(@Parameter(description = "用户token", example = "t-g1044qeGEDXTB6NDJOGV4JQCYDGHRBARFTGT123") @RequestParam String userAccessToken,
@@ -140,6 +145,17 @@ public class CalendarService {
         }else {
             System.out.println(Jsons.DEFAULT.toJson(resp.getData()));
             return "成功";
+        }
+    }
+    // TODO 主日历与用户强绑定正常使用是不会变的，所以持久化下来加入缓存中查询提速
+    /**
+     * 委托 {@link CalendarApplicationService#queryPrimaryCalendarId(String)}，供遗留 HTTP/Swagger 调试调用。
+     */
+    public String queryCalendarIdByOpenId(String userAccessToken) throws Exception {
+        try {
+            return calendarApplicationService.queryPrimaryCalendarId(userAccessToken);
+        } catch (CalendarQueryException e) {
+            throw new Exception(e.getMessage(), e);
         }
     }
 }

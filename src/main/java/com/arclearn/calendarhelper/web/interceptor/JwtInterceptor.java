@@ -9,6 +9,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.servlet.HandlerInterceptor;
 
+import java.nio.charset.StandardCharsets;
+import java.util.Base64;
+
 
 /**
  * JWT 拦截器：验证 Token 有效性，设置用户上下文
@@ -40,7 +43,7 @@ public class JwtInterceptor implements HandlerInterceptor {
         }
 
         // 2. 提取纯 Token（去掉前缀）
-        String token = tokenHeader.replace(jwtProperties.getTokenPrefix(), "");
+        String token = tokenHeader.replace(jwtProperties.getTokenPrefix(), "").trim();
 
         // 3. 验证 Token 有效性
         if (!jwtUtil.validateToken(token)) {
