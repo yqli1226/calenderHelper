@@ -1,4 +1,4 @@
-package com.arclearn.calendarhelper.web.controller.feishu;
+package com.arclearn.calendarhelper.web.service.feishu;
 
 
 import cn.hutool.core.collection.CollectionUtil;
@@ -29,7 +29,7 @@ import java.util.List;
 @Service
 @RequestMapping("/schedule")
 @Tag(name = "日程", description = "日程增删改查接口")
-public class ScheduleControllor {
+public class ScheduleService {
     @Resource
     private FeishuWebConfig feishuWebConfig;
 
