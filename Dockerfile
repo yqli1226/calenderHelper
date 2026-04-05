@@ -1,5 +1,5 @@
-# 1. 使用轻量级的 JDK 17 运行环境
-FROM openjdk:17-jdk-slim
+# 1. 使用 Eclipse Temurin JRE 17（Docker Hub 官方 openjdk 镜像已不可拉，改用 Temurin）
+FROM eclipse-temurin:17-jre-jammy
 
 # 2. 设置工作目录
 WORKDIR /app
